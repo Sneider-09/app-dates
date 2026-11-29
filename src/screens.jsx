@@ -20,7 +20,7 @@ import IconUser from "@tabler/icons-react-native/IconUser";
 import IconX from "@tabler/icons-react-native/IconX";
 import { auth, finishPlan, observeDocument, observeList, resolveInvitation, saveReview, sendInvitation } from "./store";
 import { signOut } from "firebase/auth";
-import { Button, Empty, ErrorText, Field, Hexes, LoadState, Sheet, colors, styles as ui } from "./ui";
+import { Button, Empty, ErrorText, Field, Hexes, LoadState, Sheet, announceValidation, colors, touchSize, styles as ui } from "./ui";
 import { Hearts, MediaStrip, ReviewEditor, useSubmission } from "./forms";
 import { formatDay } from "./format";
 import { serif } from "./Welcome";
@@ -124,7 +124,7 @@ export function Home({ profile, couple, relationshipState, agenda, onTab, onPlan
         <View style={styles.heroIcon}><IconHeart color={colors.gold} size={25} strokeWidth={1.6} /></View>
         <Text style={styles.heroTitle}>{couple ? couple.nickname || "Nuestro panal" : "Todo empieza con un código"}</Text>
         <Text style={styles.heroText}>{couple ? "Organicen su próxima cita o vuelvan a sus recuerdos." : "Comparte tu código o introduce el de tu pareja para enviarle una invitación."}</Text>
-        <Button icon={couple ? IconPlus : IconArrowRight} variant="honey" style={{ alignSelf: "flex-start" }}
+        <Button opensDialog={!!couple} icon={couple ? IconPlus : IconArrowRight} variant="honey" style={{ alignSelf: "flex-start" }}
           onPress={couple ? onCreate : () => onTab("couple")}>{couple ? "Nueva cita" : "Conectar con mi pareja"}</Button>
       </View>
       {couple && <>
@@ -161,13 +161,13 @@ export function Agenda({ agenda, couple, relationshipState, onPlan, onCreate, on
       !couple ? <Empty icon={IconCalendarHeart} title="Conecta con tu pareja" description="Cuando acepten la invitación podrán organizar sus citas."
       action={<Button icon={IconArrowRight} onPress={onCouple}>Ir al panal</Button>} /> :
       <>
-        <View style={styles.tabs}>
+        <View style={styles.tabs} accessibilityRole="tablist">
           {screens.map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
             onPress={() => setTab(key)} style={[styles.filter, tab === key && styles.filterActive]}>
             <Text style={[ui.label, tab === key && { color: colors.white }]}>{label}</Text>
           </Pressable>)}
         </View>
-        <Button icon={IconPlus} variant="honey" style={{ alignSelf: "flex-start" }} onPress={onCreate}>Nueva cita</Button>
+        <Button opensDialog icon={IconPlus} variant="honey" style={{ alignSelf: "flex-start" }} onPress={onCreate}>Nueva cita</Button>
         {!agenda.ready ? <AgendaLoadState agenda={agenda} /> :
           !plans.length ? <Empty icon={IconCalendar} title="Aún no hay citas" description="Crea una cita para empezar a planear juntos." /> :
           filtered.length ? filtered.map((plan) => <PlanCard key={plan.id} plan={plan} onPress={() => onPlan(plan.id)} />) :
@@ -179,7 +179,7 @@ export function Agenda({ agenda, couple, relationshipState, onPlan, onCreate, on
 
 export function Profile({ profile, user, onEdit, notify }) {
   const [confirm, setConfirm] = useState(false);
-  const { busy, run } = useSubmission(notify);
+  const { busy, failure, run } = useSubmission();
   return <>
     <Title eyebrow="CUENTA" title="Mi perfil" />
     <View style={styles.card}>
@@ -190,10 +190,11 @@ export function Profile({ profile, user, onEdit, notify }) {
       <View style={styles.line} />
       <Text style={ui.label}>Cumpleaños</Text>
       <Text style={ui.body}>{formatDay(profile.birthday)}</Text>
-      <Button icon={IconEdit} variant="soft" onPress={onEdit}>Editar perfil</Button>
+      <Button opensDialog icon={IconEdit} variant="soft" onPress={onEdit}>Editar perfil</Button>
     </View>
-    <Button icon={IconLogout} variant="ghost" onPress={() => setConfirm(true)}>Cerrar sesión</Button>
+    <Button opensDialog icon={IconLogout} variant="ghost" onPress={() => setConfirm(true)}>Cerrar sesión</Button>
     {confirm && <Sheet title="¿Cerrar sesión?" onClose={() => setConfirm(false)} busy={busy}>
+      {!!failure && <ErrorText announce>{failure}</ErrorText>}
       <Button icon={IconLogout} busy={busy} onPress={() => run(async () => {
         await signOut(auth);
         notify("info", "Sesión cerrada.");
@@ -209,10 +210,12 @@ export function Couple({ profile, couple, members, relationshipState, partnerSta
   const [input, setInput] = useState("");
   const [checked, setChecked] = useState(false);
   const [confirm, setConfirm] = useState(null);
-  const { busy, failure, run } = useSubmission(notify);
+  const { busy, failure, run } = useSubmission();
   const good = /^[A-Za-z0-9]{20}$/.test(input.trim());
+  const codeError = !good && "El código debe tener 20 letras y números.";
   const send = () => {
     setChecked(true);
+    announceValidation(codeError);
     if (!good) return;
     run(async () => {
       await sendInvitation({ uid: profile.id, code: profile.code }, input);
@@ -258,7 +261,7 @@ export function Couple({ profile, couple, members, relationshipState, partnerSta
         </View>)}
       </View>
       <Text style={styles.heroText}>Aniversario · {formatDay(couple.anniversary)}</Text>
-      <Button icon={IconEdit} variant="honey" onPress={onEdit}>Editar relación</Button>
+      <Button opensDialog icon={IconEdit} variant="honey" onPress={onEdit}>Editar relación</Button>
     </View> : <>
       <View style={styles.hero}>
         <Hexes />
@@ -270,8 +273,8 @@ export function Couple({ profile, couple, members, relationshipState, partnerSta
         <Text style={ui.section}>Enviar una invitación</Text>
         <Field label="Código de tu pareja" placeholder="Pega el código que recibiste" autoCapitalize="none"
           autoCorrect={false} value={input} onChangeText={setInput} editable={!busy}
-          error={checked && !good && "El código debe tener 20 letras y números."} />
-        {!!failure && !confirm && <ErrorText>{failure}</ErrorText>}
+          error={checked && codeError} />
+        {!!failure && !confirm && <ErrorText announce>{failure}</ErrorText>}
         <Button icon={IconLink} busy={busy && !confirm} onPress={send}>Enviar invitación</Button>
       </View>
     </>}
@@ -293,9 +296,9 @@ export function Couple({ profile, couple, members, relationshipState, partnerSta
             <Text style={ui.body}>Código · {(incoming ? item.fromCode : item.toCode).slice(-6)} · {dateLabel(item.updatedAt)}</Text>
             {item.status === "pending" && <View style={styles.wrap}>
               {incoming ? <>
-                {!couple && <Button icon={IconCheck} onPress={() => setConfirm({ id: item.id, status: "accepted" })}>Aceptar</Button>}
-                <Button variant="soft" icon={IconX} onPress={() => setConfirm({ id: item.id, status: "rejected" })}>Rechazar</Button>
-              </> : <Button variant="soft" icon={IconX} onPress={() => setConfirm({ id: item.id, status: "cancelled" })}>Retirar invitación</Button>}
+                {!couple && <Button opensDialog icon={IconCheck} onPress={() => setConfirm({ id: item.id, status: "accepted" })}>Aceptar</Button>}
+                <Button opensDialog variant="soft" icon={IconX} onPress={() => setConfirm({ id: item.id, status: "rejected" })}>Rechazar</Button>
+              </> : <Button opensDialog variant="soft" icon={IconX} onPress={() => setConfirm({ id: item.id, status: "cancelled" })}>Retirar invitación</Button>}
             </View>}
           </View>;
         })}
@@ -304,7 +307,7 @@ export function Couple({ profile, couple, members, relationshipState, partnerSta
       confirm.status === "rejected" ? "¿Rechazar invitación?" : "¿Retirar invitación?"}
       subtitle={confirm.status === "accepted" ? "Al aceptar compartirán un panal y una agenda." : "La otra persona verá el cambio de estado."}
       onClose={() => setConfirm(null)} busy={busy}>
-      {!!failure && <ErrorText>{failure}</ErrorText>}
+      {!!failure && <ErrorText announce>{failure}</ErrorText>}
       <Button icon={IconCheck} onPress={resolve} busy={busy}>Confirmar</Button>
       <Button variant="ghost" disabled={busy} onPress={() => setConfirm(null)}>Volver</Button>
     </Sheet>}
@@ -314,7 +317,7 @@ export function Couple({ profile, couple, members, relationshipState, partnerSta
 export function PlanDetails({ plan, profile, members, onBack, onEdit, notify, couple, partnerState }) {
   const [confirm, setConfirm] = useState(null);
   const [editing, setEditing] = useState(false);
-  const { busy, failure, run } = useSubmission(notify);
+  const { busy, failure, run } = useSubmission();
   const completed = plan.status === "completed";
   const reviews = useLive((next, fail) => observeList(["plans", plan.id, "reviews"], [], next, fail), completed ? plan.id : null);
   const ownReview = reviews.data?.find((item) => item.id === profile.id);
@@ -344,9 +347,9 @@ export function PlanDetails({ plan, profile, members, onBack, onEdit, notify, co
       {!!plan.description && <><View style={styles.line} /><Text style={ui.section}>Notas</Text><Text style={ui.body}>{plan.description}</Text></>}
     </View>
     {plan.status === "pending" && <View style={styles.wrap}>
-      <Button icon={IconCheck} onPress={() => setConfirm("completed")}>Completar</Button>
-      <Button variant="soft" icon={IconEdit} onPress={onEdit}>Editar</Button>
-      <Button variant="danger" icon={IconX} onPress={() => setConfirm("cancelled")}>Cancelar cita</Button>
+      <Button opensDialog icon={IconCheck} onPress={() => setConfirm("completed")}>Completar</Button>
+      <Button opensDialog variant="soft" icon={IconEdit} onPress={onEdit}>Editar</Button>
+      <Button opensDialog variant="danger" icon={IconX} onPress={() => setConfirm("cancelled")}>Cancelar cita</Button>
     </View>}
     {completed && <>
       {section("Reseñas de la cita")}
@@ -367,18 +370,18 @@ export function PlanDetails({ plan, profile, members, onBack, onEdit, notify, co
               <Text style={ui.body}>{review.comment}</Text>
               <MediaStrip items={review.media} notify={notify} />
             </> : <Text style={ui.body}>Aún no hay reseña.</Text>}
-            {isOwn && <Button icon={IconStar} variant="soft" onPress={() => setEditing(true)}>{review ? "Editar reseña" : "Escribir reseña"}</Button>}
+            {isOwn && <Button opensDialog icon={IconStar} variant="soft" onPress={() => setEditing(true)}>{review ? "Editar reseña" : "Escribir reseña"}</Button>}
           </View>;
         })}
     </>}
     {confirm && <Sheet title={confirm === "completed" ? "¿Completar cita?" : "¿Cancelar cita?"}
       subtitle={confirm === "completed" ? "Al completarla, ambos podrán calificarla y agregar recuerdos." : "La cita quedará en el historial de canceladas."}
       onClose={() => setConfirm(null)} busy={busy}>
-      {!!failure && <ErrorText>{failure}</ErrorText>}
+      {!!failure && <ErrorText announce>{failure}</ErrorText>}
       <Button variant={confirm === "cancelled" ? "danger" : "primary"} icon={IconCheck} busy={busy} onPress={finish}>Confirmar</Button>
       <Button variant="ghost" disabled={busy} onPress={() => setConfirm(null)}>Volver</Button>
     </Sheet>}
-    {editing && <ReviewEditor review={ownReview} onClose={() => setEditing(false)} notify={notify} onSave={async (draft) => {
+    {editing && <ReviewEditor review={ownReview} onClose={() => setEditing(false)} onSave={async (draft) => {
       await saveReview(plan.id, profile.id, draft);
       setEditing(false);
       notify("success", "Reseña guardada.");
@@ -396,7 +399,7 @@ export const styles = StyleSheet.create({
   heroText: { color: "#f5e7fc", fontWeight: "500", fontSize: 15, lineHeight: 22 },
   row: { flexDirection: "row", gap: 10, alignItems: "center" },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
-  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  between: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
   code: { backgroundColor: "#ffffff20", color: colors.white, borderRadius: 12, fontWeight: "800", fontSize: 17, padding: 13, letterSpacing: 0.7 },
   avatar: { height: 52, width: 52, borderRadius: 16, justifyContent: "center", alignItems: "center", overflow: "hidden" },
   avatarText: { color: colors.purple, fontFamily: serif, fontWeight: "700", fontSize: 23 },
@@ -411,6 +414,6 @@ export const styles = StyleSheet.create({
   badge: { backgroundColor: colors.lavender, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 9, alignSelf: "flex-start" },
   badgeText: { color: colors.purple, fontSize: 12, fontWeight: "700" },
   tabs: { flexDirection: "row", flexWrap: "wrap", backgroundColor: colors.lavender, borderRadius: 15, padding: 4, gap: 3 },
-  filter: { flexGrow: 1, paddingHorizontal: 9, paddingVertical: 12, alignItems: "center", borderRadius: 11 },
+  filter: { flexGrow: 1, minWidth: touchSize, minHeight: touchSize, maxWidth: "100%", paddingHorizontal: 9, paddingVertical: 12, alignItems: "center", justifyContent: "center", borderRadius: 11 },
   filterActive: { backgroundColor: colors.purple },
 });

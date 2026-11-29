@@ -7,12 +7,14 @@ import { auth, observeDocument, observeList, savePlan, updateCouple, updateProfi
 import { Brand, Onboarding, Welcome } from "./src/Welcome";
 import { Agenda, AgendaLoadState, Avatar, Couple, Home, PlanDetails, Profile, tabs, useLive } from "./src/screens";
 import { CoupleEditor, PlanEditor, ProfileFields } from "./src/forms";
-import { Button, ErrorText, LoadState, Sheet, Toast, colors } from "./src/ui";
+import { Button, DialogOpener, ErrorText, LoadState, Sheet, Toast, colors, touchSize } from "./src/ui";
 
 export default function App() {
   const session = useLive((next) => onAuthStateChanged(auth, next), auth ? "session" : null);
   const user = session.data;
   const [toast, setToast] = useState(null);
+  const [footerHeight, setFooterHeight] = useState(0);
+  const opener = useRef(null);
   const timer = useRef(null);
   const count = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -28,13 +30,15 @@ export default function App() {
   }, []);
 
   return <SafeAreaProvider>
-    <SafeAreaView style={styles.page}>
-      <StatusBar style="dark" />
-      {auth && !session.ready ? <Loading delayed={session.delayed} onRetry={session.retry}
-        waiting="Todavía estamos comprobando tu sesión. Seguimos esperando una respuesta." /> : user ?
-        <Account key={user.uid} user={user} notify={notify} /> : <Welcome notify={notify} />}
-      <Toast item={toast} dismiss={dismiss} bottom={user ? 69 : 0} />
-    </SafeAreaView>
+    <DialogOpener.Provider value={opener}>
+      <SafeAreaView style={styles.page}>
+        <StatusBar style="dark" />
+        {auth && !session.ready ? <Loading delayed={session.delayed} onRetry={session.retry}
+          waiting="Todavía estamos comprobando tu sesión. Seguimos esperando una respuesta." /> : user ?
+          <Account key={user.uid} user={user} notify={notify} setFooterHeight={setFooterHeight} /> : <Welcome notify={notify} />}
+        <Toast item={toast} dismiss={dismiss} bottom={user ? footerHeight : 0} />
+      </SafeAreaView>
+    </DialogOpener.Provider>
   </SafeAreaProvider>;
 }
 
@@ -46,7 +50,7 @@ function Loading({ delayed, waiting, onRetry }) {
   </View>;
 }
 
-function Account({ user, notify }) {
+function Account({ user, notify, setFooterHeight }) {
   const profile = useLive((next, fail) => observeDocument(["users", user.uid], next, fail), user.uid);
   if (profile.error) {
     return <View style={styles.center}>
@@ -58,13 +62,14 @@ function Account({ user, notify }) {
   if (!profile.data) return profile.ready
     ? <Onboarding user={user} notify={notify} /> : <Loading delayed={profile.delayed} onRetry={profile.retry}
       waiting="Todavía no podemos confirmar tu perfil. Seguimos esperando una respuesta." />;
-  return <Dashboard user={user} profile={profile.data} notify={notify} />;
+  return <Dashboard user={user} profile={profile.data} notify={notify} setFooterHeight={setFooterHeight} />;
 }
 
-function Dashboard({ user, profile, notify }) {
+function Dashboard({ user, profile, notify, setFooterHeight }) {
   const [tab, setTab] = useState("home");
   const [planId, setPlanId] = useState(null);
   const [editor, setEditor] = useState(null);
+  useEffect(() => () => setFooterHeight(0), [setFooterHeight]);
   const uid = user.uid;
   const link = useLive((next, fail) => observeDocument(["links", uid], next, fail), uid);
   const coupleId = link.data?.coupleId;
@@ -124,14 +129,15 @@ function Dashboard({ user, profile, notify }) {
 
   return <>
     <View style={styles.header}>
-      <View style={styles.bar}>
+      <View style={[styles.bar, styles.headerBar]}>
         <Brand />
-        <Pressable accessibilityRole="button" accessibilityLabel="Mi perfil" onPress={() => go("profile")}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Mi perfil" onPress={() => go("profile")} style={styles.profileButton}>
           <Avatar profile={profile} />
         </Pressable>
       </View>
     </View>
-    <ScrollView key={planId || tab} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+    <ScrollView key={planId || tab} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
       {planId && couple && !relationshipState ? selectedPlan ?
         <PlanDetails plan={selectedPlan} profile={profile} couple={couple} members={members} partnerState={partnerState}
           onBack={() => setPlanId(null)} onEdit={() => setEditor("editPlan")} notify={notify} /> :
@@ -140,7 +146,7 @@ function Dashboard({ user, profile, notify }) {
           {agenda.ready ? <ErrorText>Esta cita ya no está disponible.</ErrorText> : <AgendaLoadState agenda={agenda} />}
         </> : activeTab}
     </ScrollView>
-    <View style={styles.footer}>
+    <View style={styles.footer} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>
       <View style={styles.bar} accessibilityRole="tablist">
         {tabs.map(([key, label, Icon]) => <Pressable key={key} accessibilityRole="tab"
           accessibilityState={{ selected: tab === key }} onPress={() => go(key)} style={styles.navButton}>
@@ -150,14 +156,14 @@ function Dashboard({ user, profile, notify }) {
       </View>
     </View>
     {editor === "profile" && <ProfileEditor profile={profile} close={close} notify={notify} />}
-    {editor === "couple" && couple && <CoupleEditor couple={couple} members={members} onClose={close} notify={notify}
+    {editor === "couple" && couple && <CoupleEditor couple={couple} members={members} onClose={close}
       onSave={async (values) => {
         await updateCouple(couple.id, values);
         close();
         notify("success", "Relación actualizada.");
       }} />}
     {(editor === "newPlan" || (editor === "editPlan" && selectedPlan)) && couple && <PlanEditor
-      plan={editor === "editPlan" ? selectedPlan : undefined} onClose={close} notify={notify}
+      plan={editor === "editPlan" ? selectedPlan : undefined} onClose={close}
       onSave={async (values) => {
         await savePlan(couple.id, uid, values, editor === "editPlan" ? planId : undefined);
         close();
@@ -170,7 +176,7 @@ function Dashboard({ user, profile, notify }) {
 function ProfileEditor({ profile, close, notify }) {
   const [busy, setBusy] = useState(false);
   return <Sheet title="Editar perfil" onClose={close} busy={busy}>
-    <ProfileFields initial={profile} onCancel={close} notify={notify} onBusyChange={setBusy} onSave={async (values) => {
+    <ProfileFields initial={profile} onCancel={close} onBusyChange={setBusy} onSave={async (values) => {
       await updateProfile(profile, values);
       close();
       notify("success", "Perfil actualizado.");
@@ -183,10 +189,12 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, gap: 15 },
   header: { borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.white },
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "100%", maxWidth: 780, alignSelf: "center", paddingHorizontal: 16, minHeight: 65, paddingVertical: 6 },
+  headerBar: { gap: 8 },
+  profileButton: { minWidth: touchSize, minHeight: touchSize, alignItems: "center", justifyContent: "center" },
   content: { maxWidth: 780, alignSelf: "center", width: "100%", padding: 19, paddingBottom: 32, gap: 16 },
   footer: { backgroundColor: colors.white, borderTopColor: colors.border, borderTopWidth: 1 },
-  navButton: { flex: 1, alignItems: "center", justifyContent: "center", gap: 4, minHeight: 48 },
+  navButton: { flex: 1, alignItems: "center", justifyContent: "center", gap: 4, minHeight: 48, minWidth: touchSize },
   navIcon: { paddingHorizontal: 13, paddingVertical: 4, borderRadius: 12 },
   navActive: { backgroundColor: colors.lavender },
-  navText: { color: colors.muted, fontSize: 12, fontWeight: "600" },
+  navText: { color: colors.muted, fontSize: 12, fontWeight: "600", textAlign: "center", maxWidth: "100%" },
 });

@@ -1,8 +1,8 @@
-import React, { useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { AccessibilityInfo, ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import IconAlertCircle from "@tabler/icons-react-native/IconAlertCircle";
 import IconAlertTriangle from "@tabler/icons-react-native/IconAlertTriangle";
 import IconCalendar from "@tabler/icons-react-native/IconCalendar";
@@ -11,7 +11,7 @@ import IconClock from "@tabler/icons-react-native/IconClock";
 import IconHexagon from "@tabler/icons-react-native/IconHexagon";
 import IconInfoCircle from "@tabler/icons-react-native/IconInfoCircle";
 import IconX from "@tabler/icons-react-native/IconX";
-import { dayKey, parseDay, timeKey } from "./format";
+import { dayKey, formatDay, parseDay, timeKey } from "./format";
 
 export const colors = {
   background: "#fbf7f1", white: "#fffdf9", ink: "#2b1734", muted: "#6b5874",
@@ -21,15 +21,29 @@ export const colors = {
 
 export const enter = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 const exit = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
+export const touchSize = Platform.OS === "ios" ? 44 : 48;
+export const DialogOpener = createContext(null);
 
-export function Button({ children, onPress, icon: Icon, variant = "primary", disabled, busy, style }) {
+function restoreAccessibilityFocus(target) {
+  // Wait for the native dialog to release accessibility focus.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (target.current) AccessibilityInfo.sendAccessibilityEvent(target.current, "focus");
+  }));
+}
+
+export function Button({ children, onPress, icon: Icon, variant = "primary", disabled, busy, style, opensDialog }) {
+  const opener = useContext(DialogOpener);
+  const target = useRef(null);
   const foreground = variant === "primary" ? colors.white : variant === "honey" ? colors.ink :
     variant === "danger" ? colors.danger : colors.purple;
   const background = {
     primary: colors.purple, honey: colors.gold, soft: colors.lavender, ghost: "transparent", danger: "#fae6e8",
   }[variant];
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
-    disabled={disabled || busy} onPress={onPress}
+  return <Pressable ref={target} accessibilityRole="button" accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
+    disabled={disabled || busy} onPress={opensDialog ? (event) => {
+      if (opener) opener.current = target;
+      onPress(event);
+    } : onPress}
     style={({ pressed }) => [styles.button, { backgroundColor: background, opacity: pressed || disabled ? 0.67 : 1 }, style]}>
     {busy ? <ActivityIndicator color={foreground} /> : Icon && <Icon size={20} strokeWidth={1.8} color={foreground} />}
     <Text style={[styles.buttonText, { color: foreground }]}>{children}</Text>
@@ -37,16 +51,22 @@ export function Button({ children, onPress, icon: Icon, variant = "primary", dis
 }
 
 export function Field({ label, error, multiline, ...props }) {
+  const errorId = useId();
+  const web = Platform.OS === "web";
   return <View style={styles.field}>
     <Text style={styles.label}>{label}</Text>
-    <TextInput accessibilityLabel={label} placeholderTextColor={colors.muted} multiline={multiline}
+    <TextInput accessibilityLabel={!web && error ? label + ". " + error : label}
+      accessibilityState={{ disabled: props.editable === false }}
+      {...(web && error ? { "aria-describedby": errorId, "aria-invalid": true } : {})}
+      placeholderTextColor={colors.muted} multiline={multiline}
       style={[styles.input, multiline && styles.multiline, error && { borderColor: colors.danger }]} {...props} />
-    {!!error && <ErrorText>{error}</ErrorText>}
+    {!!error && <ErrorText nativeID={errorId} field>{error}</ErrorText>}
   </View>;
 }
 
 export function DateField({ label, value, onChange, mode = "date", error, max, disabled }) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef(null);
   const Clock = mode === "date" ? IconCalendar : IconClock;
   const initial = parseDay(value) || new Date();
   if (mode === "time" && /^\d{2}:\d{2}$/.test(value)) {
@@ -60,30 +80,53 @@ export function DateField({ label, value, onChange, mode = "date", error, max, d
   }
 
   const useDate = (date) => onChange(mode === "date" ? dayKey(date) : timeKey(date));
+  const close = () => {
+    setOpen(false);
+    restoreAccessibilityFocus(trigger);
+  };
+  const emptyValue = mode === "date" ? "Elegir fecha" : "Elegir hora";
+  const selectedValue = value ? mode === "date" ? formatDay(value) : value : "Sin seleccionar";
   return <View style={styles.field}>
     <Text style={styles.label}>{label}</Text>
-    <Pressable style={[styles.input, styles.dateButton]} accessibilityRole="button" accessibilityLabel={label}
-      disabled={disabled} onPress={() => setOpen(!open)}>
+    <Pressable ref={trigger} style={[styles.input, styles.dateButton, error && { borderColor: colors.danger }]}
+      accessibilityRole="button" accessibilityLabel={error ? label + ". " + error : label}
+      accessibilityValue={{ text: selectedValue }}
+      accessibilityState={{ disabled: !!disabled, expanded: open }}
+      disabled={disabled} onPress={() => {
+        Keyboard.dismiss();
+        if (open) close();
+        else setOpen(true);
+      }}>
       <Clock size={19} color={colors.purple} />
-      <Text style={styles.body}>{value || (mode === "date" ? "Elegir fecha" : "Elegir hora")}</Text>
+      <Text style={[styles.body, styles.flexText]}>{value || emptyValue}</Text>
     </Pressable>
-    {!!error && <ErrorText>{error}</ErrorText>}
+    {!!error && <ErrorText field>{error}</ErrorText>}
     {open && <>
       <DateTimePicker value={initial} mode={mode} maximumDate={max} is24Hour
         onValueChange={(_, date) => {
-          if (Platform.OS === "android") setOpen(false);
           if (date) useDate(date);
-        }} onDismiss={() => setOpen(false)} />
+          if (Platform.OS === "android") close();
+        }} onDismiss={close} />
       {Platform.OS === "ios" && <Button variant="soft" onPress={() => {
         if (!value) useDate(initial);
-        setOpen(false);
+        close();
       }}>Listo</Button>}
     </>}
   </View>;
 }
 
-export function ErrorText({ children }) {
-  return <Text accessibilityRole="alert" style={styles.error}>{children}</Text>;
+export function announceValidation(message) {
+  if (message && Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(message);
+}
+
+export function ErrorText({ children, nativeID, field, announce }) {
+  const web = Platform.OS === "web";
+  useEffect(() => {
+    if (announce && Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(children);
+  }, [announce, children]);
+  return <Text nativeID={nativeID} accessibilityRole={!field || web ? "alert" : undefined}
+    accessibilityLiveRegion={announce && Platform.OS === "android" ? "assertive" : undefined}
+    style={styles.error}>{children}</Text>;
 }
 
 export function LoadState({ loading, error, waiting, onRetry }) {
@@ -103,19 +146,38 @@ export function Hexes() {
 }
 
 export function Sheet({ title, subtitle, onClose, busy, children }) {
-  return <Modal visible transparent onRequestClose={() => !busy && onClose()} statusBarTranslucent>
+  const opener = useContext(DialogOpener);
+  const returnTarget = useRef(opener?.current);
+  const titleRef = useRef(null);
+  const titleId = useId();
+  const close = () => { if (!busy) onClose(); };
+  useEffect(() => {
+    const target = returnTarget.current;
+    return () => {
+      if (target && Platform.OS !== "web") restoreAccessibilityFocus(target);
+    };
+  }, []);
+  return <Modal visible transparent onRequestClose={close} statusBarTranslucent navigationBarTranslucent
+    {...(Platform.OS === "web" ? { "aria-labelledby": titleId } : {})}
+    onShow={() => {
+      if (!titleRef.current) return;
+      if (Platform.OS === "web") titleRef.current.focus();
+      else AccessibilityInfo.sendAccessibilityEvent(titleRef.current, "focus");
+    }}>
     <SafeAreaView style={styles.overlay}>
       <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <Animated.View entering={enter} style={styles.sheet} accessibilityViewIsModal>
-          <View style={styles.sheetHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.sheetTitle}>{title}</Text>
-              {!!subtitle && <Text style={styles.body}>{subtitle}</Text>}
+        <Animated.View entering={enter} style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={close}>
+          <ScrollView style={styles.sheetScroll} keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled">
+            <View style={styles.sheetHeader}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text ref={titleRef} nativeID={titleId} accessible accessibilityRole="header"
+                  tabIndex={Platform.OS === "web" ? -1 : undefined} style={styles.sheetTitle}>{title}</Text>
+                {!!subtitle && <Text style={styles.body}>{subtitle}</Text>}
+              </View>
+              <IconButton icon={IconX} label="Cerrar" onPress={close} disabled={busy} />
             </View>
-            <IconButton icon={IconX} label="Cerrar" onPress={onClose} disabled={busy} />
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
-            {children}
+            <View style={styles.sheetContent}>{children}</View>
           </ScrollView>
         </Animated.View>
       </KeyboardAvoidingView>
@@ -123,21 +185,25 @@ export function Sheet({ title, subtitle, onClose, busy, children }) {
   </Modal>;
 }
 
-export function IconButton({ icon: Icon, label, onPress, disabled }) {
+export function IconButton({ icon: Icon, label, onPress, disabled, tone }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled}
+    accessibilityState={{ disabled: !!disabled }}
     style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.65 }]}>
-    <Icon size={21} color={colors.purple} />
+    <View style={[styles.iconSurface, tone === "dark" && styles.iconDark]}>
+      <Icon size={21} color={tone === "dark" ? colors.white : colors.purple} />
+    </View>
   </Pressable>;
 }
 
 export function Toast({ item, dismiss, bottom = 0 }) {
+  const insets = useSafeAreaInsets();
   if (!item) return null;
   const [Icon, tint] = {
     success: [IconCheck, colors.success], error: [IconAlertCircle, colors.danger],
     info: [IconInfoCircle, colors.info], warning: [IconAlertTriangle, colors.goldDark],
   }[item.kind];
   return <Animated.View key={item.id} entering={enter} exiting={exit}
-    style={[styles.toast, { bottom: bottom + 14, borderLeftColor: tint }]}>
+    style={[styles.toast, { bottom: bottom + insets.bottom + 14, borderLeftColor: tint }]}>
     <Icon size={23} color={tint} />
     <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.body, { flex: 1, fontWeight: "700" }]}>{item.message}</Text>
     <IconButton icon={IconX} label="Cerrar aviso" onPress={dismiss} />
@@ -154,11 +220,12 @@ export function Empty({ icon: Icon, title, description, action }) {
 }
 
 export const styles = StyleSheet.create({
-  button: { minHeight: 48, paddingVertical: 11, paddingHorizontal: 15, borderRadius: 13, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  buttonText: { fontSize: 15, fontWeight: "800" },
+  button: { minHeight: 48, minWidth: touchSize, maxWidth: "100%", flexShrink: 1, paddingVertical: 11, paddingHorizontal: 15, borderRadius: 13, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  buttonText: { fontSize: 15, fontWeight: "800", flexShrink: 1, textAlign: "center" },
+  flexText: { flexShrink: 1, minWidth: 0 },
   field: { gap: 6 },
   label: { fontSize: 14, fontWeight: "700", color: colors.ink },
-  input: { minHeight: 49, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.white, color: colors.ink, paddingHorizontal: 13, paddingVertical: 10, fontSize: 16 },
+  input: { minHeight: 49, minWidth: touchSize, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.white, color: colors.ink, paddingHorizontal: 13, paddingVertical: 10, fontSize: 16 },
   multiline: { minHeight: 100, textAlignVertical: "top" },
   dateButton: { flexDirection: "row", alignItems: "center", gap: 9 },
   error: { color: colors.danger, fontSize: 14, lineHeight: 20 },
@@ -168,10 +235,13 @@ export const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: "#20102a92" },
   keyboard: { flex: 1, justifyContent: "center", padding: 16 },
   sheet: { width: "100%", maxWidth: 540, maxHeight: "94%", alignSelf: "center", backgroundColor: colors.background, borderRadius: 24, overflow: "hidden" },
+  sheetScroll: { flexGrow: 0, flexShrink: 1 },
   sheetHeader: { padding: 20, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: "row", gap: 8, alignItems: "flex-start" },
   sheetTitle: { color: colors.purple, fontSize: 24, fontWeight: "900" },
   sheetContent: { padding: 20, gap: 15 },
-  iconButton: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.lavender, alignItems: "center", justifyContent: "center" },
+  iconButton: { width: touchSize, height: touchSize, alignItems: "center", justifyContent: "center" },
+  iconSurface: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.lavender, alignItems: "center", justifyContent: "center" },
+  iconDark: { width: 32, height: 32, borderRadius: 8, backgroundColor: colors.purple },
   toast: { position: "absolute", alignSelf: "center", zIndex: 10, width: "92%", maxWidth: 480, borderLeftWidth: 5, borderRadius: 14, backgroundColor: colors.white, padding: 9, gap: 8, flexDirection: "row", alignItems: "center", elevation: 6, shadowColor: colors.ink, shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 5 } },
   empty: { alignItems: "center", gap: 9, backgroundColor: colors.white, padding: 24, borderRadius: 20, borderColor: colors.border, borderWidth: 1 },
   emptyIcon: { width: 53, height: 53, borderRadius: 18, backgroundColor: colors.lavender, alignItems: "center", justifyContent: "center" },

@@ -9,7 +9,7 @@ import IconLock from "@tabler/icons-react-native/IconLock";
 import IconSparkles from "@tabler/icons-react-native/IconSparkles";
 import { auth, configured, createProfile } from "./store";
 import { ProfileFields, useSubmission } from "./forms";
-import { Button, ErrorText, Field, Hexes, Sheet, colors, styles as ui } from "./ui";
+import { Button, ErrorText, Field, Hexes, Sheet, announceValidation, colors, styles as ui } from "./ui";
 
 export const serif = Platform.select({ ios: "Georgia", android: "serif", web: "Georgia, serif" });
 
@@ -38,15 +38,15 @@ export function Brand({ light = false }) {
 
 export function Welcome({ notify }) {
   const [mode, setMode] = useState(null);
-  const { width } = useWindowDimensions();
-  const wide = width >= 780;
+  const { width, fontScale } = useWindowDimensions();
+  const wide = width >= 780 && width / fontScale >= 560;
 
 
   return <>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       <View style={styles.top}>
         <Brand />
-        <Button variant="soft" icon={IconLock} onPress={() => setMode("login")}>Iniciar sesión</Button>
+        <Button opensDialog variant="soft" icon={IconLock} onPress={() => setMode("login")}>Iniciar sesión</Button>
       </View>
       <View style={[styles.layout, wide && styles.wide]}>
         <View style={[styles.art, wide && { flex: 1.1, minHeight: 474 }]}>
@@ -64,8 +64,8 @@ export function Welcome({ notify }) {
         <View style={[styles.intro, wide && { flex: 1, padding: 28 }]}>
           <Text accessibilityRole="header" style={[styles.headline, wide && { fontSize: 62, lineHeight: 66 }]}>Su historia, en un solo panal.</Text>
           <Text style={styles.description}>Conéctate con tu pareja, hagan planes y guarden lo que más les gustó de cada cita.</Text>
-          <Button variant="honey" icon={IconArrowRight} onPress={() => setMode("register")}>Crear mi cuenta</Button>
-          <Button variant="ghost" onPress={() => setMode("login")}>Ya tengo cuenta</Button>
+          <Button opensDialog variant="honey" icon={IconArrowRight} onPress={() => setMode("register")}>Crear mi cuenta</Button>
+          <Button opensDialog variant="ghost" onPress={() => setMode("login")}>Ya tengo cuenta</Button>
           {!configured && <Text style={ui.body}>Conecta Firebase para habilitar el registro y el inicio de sesión.</Text>}
         </View>
       </View>
@@ -79,11 +79,14 @@ function AuthSheet({ mode, onClose, notify }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [checked, setChecked] = useState(false);
-  const { busy, failure, run } = useSubmission(notify);
+  const { busy, failure, run } = useSubmission();
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const validPass = register ? password.length >= 6 : password.length > 0;
+  const emailError = !validEmail && "Escribe un correo válido.";
+  const passwordError = !validPass && (register ? "Usa al menos 6 caracteres." : "Escribe tu contraseña.");
   const submit = () => {
     setChecked(true);
+    announceValidation(emailError || (passwordError && "Contraseña. " + passwordError));
     if (!validEmail || !validPass) return;
     if (!configured) {
       notify("info", "Configura Firebase en el archivo .env para conectar las cuentas.");
@@ -100,22 +103,23 @@ function AuthSheet({ mode, onClose, notify }) {
   return <Sheet title={register ? "Crear mi cuenta" : "Volver a mi panal"} onClose={onClose} busy={busy}>
     <Field label="Correo electrónico" value={email} onChangeText={setEmail} editable={!busy}
       keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email"
-      placeholder="tu@correo.com" error={checked && !validEmail && "Escribe un correo válido."} />
+      placeholder="tu@correo.com" error={checked && emailError} />
     <Field label="Contraseña" value={password} onChangeText={setPassword} editable={!busy}
       secureTextEntry autoComplete={register ? "new-password" : "current-password"} onSubmitEditing={submit}
-      error={checked && !validPass && (register ? "Usa al menos 6 caracteres." : "Escribe tu contraseña.")} />
+      error={checked && passwordError} />
     {!configured && <ErrorText>Firebase aún no está configurado. Consulta el README del proyecto.</ErrorText>}
-    {!!failure && <ErrorText>{failure}</ErrorText>}
+    {!!failure && <ErrorText announce>{failure}</ErrorText>}
     <Button icon={IconArrowRight} disabled={!configured} onPress={submit} busy={busy}>{register ? "Registrarme" : "Iniciar sesión"}</Button>
   </Sheet>;
 }
 
 export function Onboarding({ user, notify }) {
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.onboarding}>
+  return <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
+    keyboardShouldPersistTaps="handled" contentContainerStyle={styles.onboarding}>
     <Brand />
     <Text style={styles.headline}>Cuéntanos sobre ti</Text>
     <Text style={ui.body}>Tu nombre aparecerá en el panal cuando conectes con tu pareja.</Text>
-    <ProfileFields onboarding notify={notify} onSave={async (fields) => {
+    <ProfileFields onboarding onSave={async (fields) => {
       await createProfile(user, fields);
       notify("success", "Perfil guardado.");
     }} onCancel={() => signOut(auth).catch(() => notify("error", "No se pudo cerrar la sesión."))} />
@@ -124,17 +128,17 @@ export function Onboarding({ user, notify }) {
 
 const styles = StyleSheet.create({
   page: { maxWidth: 1100, width: "100%", alignSelf: "center", padding: 20, gap: 22, flexGrow: 1, justifyContent: "center" },
-  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  brand: { flexDirection: "row", alignItems: "center", gap: 9 },
+  top: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  brand: { flexDirection: "row", alignItems: "center", gap: 9, flexShrink: 1 },
   brandIcon: { width: 41, height: 41, backgroundColor: colors.purple, borderRadius: 13, justifyContent: "center", alignItems: "center" },
-  brandName: { color: colors.ink, fontFamily: serif, fontSize: 30, fontWeight: "700" },
+  brandName: { color: colors.ink, fontFamily: serif, fontSize: 30, fontWeight: "700", flexShrink: 1 },
   layout: { gap: 20 },
   wide: { flexDirection: "row", alignItems: "center", gap: 32 },
   art: { overflow: "hidden", backgroundColor: colors.purple, minHeight: 235, borderRadius: 28, padding: 18, justifyContent: "space-between" },
   artTop: { flexDirection: "row", gap: 8, alignItems: "center" },
-  lilac: { color: "#f3e3ff", fontSize: 11, fontWeight: "800", letterSpacing: 2 },
+  lilac: { color: "#f3e3ff", fontSize: 11, fontWeight: "800", letterSpacing: 2, flexShrink: 1 },
   artBottom: { flexDirection: "row", alignItems: "center", gap: 9, alignSelf: "flex-start", backgroundColor: "#ffffff15", padding: 9, borderRadius: 12 },
-  artCaption: { color: colors.white, fontSize: 12, fontWeight: "700" },
+  artCaption: { color: colors.white, fontSize: 12, fontWeight: "700", flexShrink: 1 },
   orbit: { position: "absolute", top: "-42%", right: "-7%", width: "100%", aspectRatio: 1, borderRadius: 600, borderWidth: 1, borderColor: "#ffffff26" },
   orbitInner: { position: "absolute", top: "-27%", right: "1%", width: "80%", aspectRatio: 1, borderRadius: 600, borderWidth: 1, borderColor: "#ffffff26" },
   intro: { gap: 13 },
