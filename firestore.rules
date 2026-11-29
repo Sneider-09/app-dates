@@ -1,0 +1,146 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function mine(uid) { return signed() && request.auth.uid == uid; }
+    function link(uid) { return /databases/$(database)/documents/links/$(uid); }
+    function code(id) { return /databases/$(database)/documents/codes/$(id); }
+    function couple(id) { return /databases/$(database)/documents/couples/$(id); }
+    function invite(id) { return /databases/$(database)/documents/invitations/$(id); }
+    function plan(id) { return /databases/$(database)/documents/plans/$(id); }
+    function member(id) { return signed() && id is string && request.auth.uid in get(couple(id)).data.members; }
+    function text(value, min, max) { return value is string && value.size() >= min && value.size() <= max; }
+    function day(value) { return value == '' || (value is string && value.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')); }
+    function changed(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+    function emptyLink(uid) { return get(link(uid)).data.coupleId == null; }
+
+    match /users/{uid} {
+      function valid() {
+        let data = request.resource.data;
+        return text(data.name, 2, 60) && day(data.birthday) && text(data.photoURL, 0, 2048)
+          && data.updatedAt == request.time;
+      }
+      allow get: if mine(uid) || (signed() && exists(link(uid)) && member(get(link(uid)).data.coupleId));
+      allow create: if mine(uid) && valid() && request.resource.data.keys().hasOnly(['name','birthday','photoURL','code','updatedAt'])
+        && getAfter(code(request.resource.data.code)).data.uid == uid
+        && getAfter(code(request.resource.data.code)).data.name == request.resource.data.name;
+      allow update: if mine(uid) && valid() && changed(['name','birthday','photoURL','updatedAt'])
+        && getAfter(code(request.resource.data.code)).data.name == request.resource.data.name;
+    }
+    match /codes/{id} {
+      allow get: if signed();
+      function synced(data) {
+        let user = getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+        return mine(data.uid) && id == user.code && data.name == user.name;
+      }
+      allow create: if signed() && id.matches('[A-Za-z0-9]{20}')
+        && request.resource.data.keys().hasOnly(['uid','name']) && synced(request.resource.data);
+      allow update: if signed() && changed(['name']) && synced(request.resource.data);
+    }
+    match /links/{uid} {
+      allow get: if signed();
+      allow create: if mine(uid) && request.resource.data.keys().hasOnly(['coupleId'])
+        && request.resource.data.coupleId == null;
+      allow update: if signed() && resource.data.coupleId == null && changed(['coupleId'])
+        && request.resource.data.coupleId is string
+        && validLink(uid, request.resource.data.coupleId);
+      function validLink(uid, id) {
+        let relation = getAfter(couple(id)).data;
+        return uid in relation.members && mine(getAfter(invite(relation.invitationId)).data.to)
+          && getAfter(invite(relation.invitationId)).data.coupleId == id
+          && getAfter(invite(relation.invitationId)).data.status == 'accepted';
+      }
+    }
+    match /invitations/{id} {
+      function participant(data) { return signed() && (mine(data.from) || mine(data.to)); }
+      function pending(data) {
+        return mine(data.from) && data.from != data.to && data.status == 'pending'
+          && (id == data.from + '~' + data.to || id == data.to + '~' + data.from)
+          && data.keys().hasOnly(['from','to','fromCode','toCode','fromName','toName','status','updatedAt'])
+          && data.updatedAt == request.time
+          && get(code(data.fromCode)).data.uid == data.from && get(code(data.toCode)).data.uid == data.to
+          && get(code(data.fromCode)).data.name == data.fromName && get(code(data.toCode)).data.name == data.toName
+          && emptyLink(data.from) && emptyLink(data.to);
+      }
+      function resolve(data) {
+        return resource.data.status == 'pending' && data.updatedAt == request.time && (
+          (changed(['status','updatedAt']) && (
+            (mine(resource.data.from) && data.status == 'cancelled') ||
+            (mine(resource.data.to) && data.status == 'rejected')
+          )) ||
+          (changed(['status','updatedAt','coupleId']) && mine(resource.data.to) && data.status == 'accepted'
+            && getAfter(couple(data.coupleId)).data.invitationId == id
+            && getAfter(link(data.from)).data.coupleId == data.coupleId
+            && getAfter(link(data.to)).data.coupleId == data.coupleId)
+        );
+      }
+      allow get: if signed() && (resource == null || participant(resource.data));
+      allow list: if participant(resource.data);
+      allow create: if pending(request.resource.data);
+      allow update: if resolve(request.resource.data) ||
+        (participant(resource.data) && resource.data.status != 'pending' && pending(request.resource.data)
+          && ((resource.data.from == request.resource.data.from && resource.data.to == request.resource.data.to) ||
+              (resource.data.from == request.resource.data.to && resource.data.to == request.resource.data.from)));
+    }
+    match /couples/{id} {
+      function valid() {
+        let data = request.resource.data;
+        return text(data.nickname, 0, 60) && day(data.anniversary) && data.nicknames is map
+          && data.nicknames.keys().hasOnly(data.members)
+          && text(data.nicknames.get(data.members[0], ''), 0, 40)
+          && text(data.nicknames.get(data.members[1], ''), 0, 40)
+          && data.updatedAt == request.time;
+      }
+      function accepted(data) {
+        let before = get(invite(data.invitationId)).data;
+        let after = getAfter(invite(data.invitationId)).data;
+        return mine(before.to) && before.status == 'pending' && after.status == 'accepted'
+          && after.coupleId == id && data.members == [before.from, before.to]
+          && emptyLink(before.from) && emptyLink(before.to)
+          && getAfter(link(before.from)).data.coupleId == id && getAfter(link(before.to)).data.coupleId == id;
+      }
+      allow get: if signed() && request.auth.uid in resource.data.members;
+      allow create: if signed() && valid() && accepted(request.resource.data)
+        && request.resource.data.keys().hasOnly(['members','invitationId','nickname','anniversary','nicknames','updatedAt']);
+      allow update: if member(id) && valid() && changed(['nickname','anniversary','nicknames','updatedAt']);
+    }
+    match /plans/{id} {
+      function valid() {
+        let data = request.resource.data;
+        return text(data.title, 2, 80) && text(data.description, 0, 600) && text(data.location, 2, 160)
+          && data.category in ['Comida','Aventura','Cultura','En casa','Otro'] && data.date is timestamp
+          && data.updatedAt == request.time;
+      }
+      allow read: if member(resource.data.coupleId);
+      allow create: if member(request.resource.data.coupleId) && mine(request.resource.data.createdBy) && valid()
+        && request.resource.data.status == 'pending' && request.resource.data.completedAt == null
+        && request.resource.data.keys().hasOnly(['coupleId','createdBy','title','description','location','category','date','status','completedAt','updatedAt']);
+      allow update: if member(resource.data.coupleId) && resource.data.status == 'pending' && valid() && (
+        changed(['title','description','location','category','date','updatedAt']) ||
+        (changed(['status','completedAt','updatedAt']) && (
+          (request.resource.data.status == 'cancelled' && request.resource.data.completedAt == null) ||
+          (request.resource.data.status == 'completed' && request.resource.data.completedAt == request.time)
+        ))
+      );
+      match /reviews/{uid} {
+        function validMedia(value) {
+          return value is map && value.keys().hasOnly(['type','url']) && value.type in ['image','video']
+            && text(value.url, 1, 2048) && value.url.matches('https://res[.]cloudinary[.]com/.*');
+        }
+        function validReview(data) {
+          return data.keys().hasOnly(['comment','rating','media','updatedAt'])
+            && text(data.comment, 1, 1000) && data.rating is int && data.rating >= 1 && data.rating <= 5
+            && data.updatedAt == request.time && data.media is list && data.media.size() <= 5
+            && (data.media.size() < 1 || validMedia(data.media[0]))
+            && (data.media.size() < 2 || validMedia(data.media[1]))
+            && (data.media.size() < 3 || validMedia(data.media[2]))
+            && (data.media.size() < 4 || validMedia(data.media[3]))
+            && (data.media.size() < 5 || validMedia(data.media[4]));
+        }
+        allow read: if member(get(plan(id)).data.coupleId);
+        allow create, update: if mine(uid) && member(get(plan(id)).data.coupleId)
+          && get(plan(id)).data.status == 'completed' && validReview(request.resource.data);
+      }
+    }
+  }
+}

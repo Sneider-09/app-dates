@@ -1,0 +1,25 @@
+import { Platform } from "react-native";
+
+export async function upload(asset) {
+  const cloud = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  const preset = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+  if (!cloud || !preset) throw new Error("Configura Cloudinary para subir recuerdos.");
+  const type = asset.type === "video" ? "video" : "image";
+  const mime = asset.mimeType || (type === "video" ? "video/mp4" : "image/jpeg");
+  const name = asset.fileName || (type === "video" ? "recuerdo.mp4" : "recuerdo.jpg");
+  const body = new FormData();
+  if (Platform.OS === "web") {
+    body.append("file", asset.file || await (await fetch(asset.uri)).blob(), name);
+  } else {
+    body.append("file", { uri: asset.uri, type: mime, name });
+  }
+  body.append("upload_preset", preset);
+  const response = await fetch("https://api.cloudinary.com/v1_1/" + cloud + "/" + type + "/upload", {
+    method: "POST", body,
+  });
+  const data = await response.json();
+  if (!response.ok || !data.secure_url) {
+    throw new Error("Cloudinary no pudo guardar el archivo. Comprueba su tamaño o formato.");
+  }
+  return { type, url: data.secure_url };
+}
