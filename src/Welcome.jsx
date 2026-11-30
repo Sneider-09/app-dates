@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import IconArrowRight from "@tabler/icons-react-native/IconArrowRight";
 import IconCalendarHeart from "@tabler/icons-react-native/IconCalendarHeart";
@@ -9,9 +9,8 @@ import IconLock from "@tabler/icons-react-native/IconLock";
 import IconSparkles from "@tabler/icons-react-native/IconSparkles";
 import { auth, configured, createProfile } from "./store";
 import { ProfileFields, useSubmission } from "./forms";
-import { Button, ErrorText, Field, Hexes, Sheet, announceValidation, colors, styles as ui } from "./ui";
-
-export const serif = Platform.select({ ios: "Georgia", android: "serif", web: "Georgia, serif" });
+import { Button, ErrorText, Field, Hexes, Sheet, announceValidation, styles as ui } from "./ui";
+import { border, colors, displayFont, fontSize, radius, size, space, weight } from "./design";
 
 function Bee({ style, small }) {
   return <View accessible={false} style={[styles.bee, small && { width: 120, height: 97 }, style]}>
@@ -28,18 +27,18 @@ function Bee({ style, small }) {
 
 export function Brand({ light = false }) {
   return <View style={styles.brand}>
-    <View style={[styles.brandIcon, light && { backgroundColor: colors.gold }]}>
-      <IconHexagon size={27} color={light ? colors.purple : colors.white} strokeWidth={1.6} />
-      <IconHeart size={13} color={light ? colors.purple : colors.gold} style={StyleSheet.absoluteFillObject} />
+    <View style={[styles.brandIcon, light && { backgroundColor: colors.accent }]}>
+      <IconHexagon size={27} color={light ? colors.brand : colors.surface} strokeWidth={1.6} />
+      <IconHeart size={13} color={light ? colors.brand : colors.accent} style={StyleSheet.absoluteFillObject} />
     </View>
-    <Text style={[styles.brandName, light && { color: colors.white }]}>Panal<Text style={{ color: light ? colors.gold : colors.purple }}>.</Text></Text>
+    <Text style={[styles.brandName, light && { color: colors.surface }]}>Panal<Text style={{ color: light ? colors.accent : colors.brand }}>.</Text></Text>
   </View>;
 }
 
 export function Welcome({ notify }) {
   const [mode, setMode] = useState(null);
   const { width, fontScale } = useWindowDimensions();
-  const wide = width >= 780 && width / fontScale >= 560;
+  const wide = width >= size.contentWidth && width / fontScale >= 560;
 
 
   return <>
@@ -53,13 +52,13 @@ export function Welcome({ notify }) {
           <Hexes />
           <View style={styles.orbit} />
           <View style={styles.orbitInner} />
-          <View style={styles.artTop}><IconSparkles color={colors.gold} size={20} /><Text style={styles.lilac}>SU ESPACIO EN PAREJA</Text></View>
+          <View style={styles.artTop}><IconSparkles color={colors.accent} size={20} /><Text style={styles.lilac}>SU ESPACIO EN PAREJA</Text></View>
           <View pointerEvents="none" style={styles.bees} accessible={false}>
-            <IconHeart size={39} strokeWidth={1.4} color={colors.gold} style={styles.flyingHeart} />
+            <IconHeart size={39} strokeWidth={1.4} color={colors.accent} style={styles.flyingHeart} />
             <Bee style={{ left: "6%", top: "28%", transform: [{ rotate: "-21deg" }] }} />
             <Bee small style={{ right: "5%", top: "40%", transform: [{ rotate: "21deg" }, { scaleX: -1 }] }} />
           </View>
-          <View style={styles.artBottom}><IconCalendarHeart size={20} color={colors.gold} /><Text style={styles.artCaption}>Citas, fotos y recuerdos compartidos</Text></View>
+          <View style={styles.artBottom}><IconCalendarHeart size={20} color={colors.accent} /><Text style={styles.artCaption}>Citas, fotos y recuerdos compartidos</Text></View>
         </View>
         <View style={[styles.intro, wide && { flex: 1, padding: 28 }]}>
           <Text accessibilityRole="header" style={[styles.headline, wide && { fontSize: 62, lineHeight: 66 }]}>Su historia, en un solo panal.</Text>
@@ -127,32 +126,32 @@ export function Onboarding({ user, notify }) {
 }
 
 const styles = StyleSheet.create({
-  page: { maxWidth: 1100, width: "100%", alignSelf: "center", padding: 20, gap: 22, flexGrow: 1, justifyContent: "center" },
-  top: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  brand: { flexDirection: "row", alignItems: "center", gap: 9, flexShrink: 1 },
-  brandIcon: { width: 41, height: 41, backgroundColor: colors.purple, borderRadius: 13, justifyContent: "center", alignItems: "center" },
-  brandName: { color: colors.ink, fontFamily: serif, fontSize: 30, fontWeight: "700", flexShrink: 1 },
-  layout: { gap: 20 },
-  wide: { flexDirection: "row", alignItems: "center", gap: 32 },
-  art: { overflow: "hidden", backgroundColor: colors.purple, minHeight: 235, borderRadius: 28, padding: 18, justifyContent: "space-between" },
-  artTop: { flexDirection: "row", gap: 8, alignItems: "center" },
-  lilac: { color: "#f3e3ff", fontSize: 11, fontWeight: "800", letterSpacing: 2, flexShrink: 1 },
-  artBottom: { flexDirection: "row", alignItems: "center", gap: 9, alignSelf: "flex-start", backgroundColor: "#ffffff15", padding: 9, borderRadius: 12 },
-  artCaption: { color: colors.white, fontSize: 12, fontWeight: "700", flexShrink: 1 },
-  orbit: { position: "absolute", top: "-42%", right: "-7%", width: "100%", aspectRatio: 1, borderRadius: 600, borderWidth: 1, borderColor: "#ffffff26" },
-  orbitInner: { position: "absolute", top: "-27%", right: "1%", width: "80%", aspectRatio: 1, borderRadius: 600, borderWidth: 1, borderColor: "#ffffff26" },
-  intro: { gap: 13 },
-  headline: { fontSize: 43, lineHeight: 46, fontFamily: serif, color: colors.purple, fontWeight: "700", letterSpacing: -1.4 },
-  description: { fontSize: 16, lineHeight: 24, color: colors.muted, marginBottom: 4 },
+  page: { maxWidth: 1100, width: "100%", alignSelf: "center", padding: space[20], gap: 22, flexGrow: 1, justifyContent: "center" },
+  top: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space[10] },
+  brand: { flexDirection: "row", alignItems: "center", gap: space[9], flexShrink: 1 },
+  brandIcon: { width: 41, height: 41, backgroundColor: colors.brand, borderRadius: radius.button, justifyContent: "center", alignItems: "center" },
+  brandName: { color: colors.text, fontFamily: displayFont, fontSize: 30, fontWeight: weight.bold, flexShrink: 1 },
+  layout: { gap: space[20] },
+  wide: { flexDirection: "row", alignItems: "center", gap: space[32] },
+  art: { overflow: "hidden", backgroundColor: colors.brand, minHeight: 235, borderRadius: 28, padding: 18, justifyContent: "space-between" },
+  artTop: { flexDirection: "row", gap: space[8], alignItems: "center" },
+  lilac: { color: "#f3e3ff", fontSize: fontSize.eyebrow, fontWeight: weight.heavy, letterSpacing: 2, flexShrink: 1 },
+  artBottom: { flexDirection: "row", alignItems: "center", gap: space[9], alignSelf: "flex-start", backgroundColor: "#ffffff15", padding: space[9], borderRadius: radius.control },
+  artCaption: { color: colors.surface, fontSize: fontSize.caption, fontWeight: weight.bold, flexShrink: 1 },
+  orbit: { position: "absolute", top: "-42%", right: "-7%", width: "100%", aspectRatio: 1, borderRadius: 600, borderWidth: border.thin, borderColor: "#ffffff26" },
+  orbitInner: { position: "absolute", top: "-27%", right: "1%", width: "80%", aspectRatio: 1, borderRadius: 600, borderWidth: border.thin, borderColor: "#ffffff26" },
+  intro: { gap: space[13] },
+  headline: { fontSize: 43, lineHeight: 46, fontFamily: displayFont, color: colors.brand, fontWeight: weight.bold, letterSpacing: -1.4 },
+  description: { fontSize: fontSize.input, lineHeight: 24, color: colors.textMuted, marginBottom: space[4] },
   bees: { position: "absolute", top: 37, bottom: 45, left: 17, right: 17, maxWidth: 435 },
   flyingHeart: { position: "absolute", top: "12%", left: "51%" },
   bee: { position: "absolute", width: 144, height: 124 },
-  beeBody: { position: "absolute", height: "46%", width: "76%", top: "39%", left: "10%", backgroundColor: colors.gold, borderRadius: 90, overflow: "hidden" },
+  beeBody: { position: "absolute", height: "46%", width: "76%", top: "39%", left: "10%", backgroundColor: colors.accent, borderRadius: 90, overflow: "hidden" },
   stripe: { position: "absolute", left: "21%", width: "14%", height: "120%", transform: [{ rotate: "14deg" }], backgroundColor: "#32113e" },
   eye: { position: "absolute", right: "12%", top: "34%", width: 6, height: 6, borderRadius: 5, backgroundColor: "#32113e" },
-  wing: { position: "absolute", borderWidth: 1, borderColor: "#f4ddfc", backgroundColor: "#e5c9f7", borderRadius: 90, width: "37%", height: "37%" },
+  wing: { position: "absolute", borderWidth: border.thin, borderColor: "#f4ddfc", backgroundColor: "#e5c9f7", borderRadius: 90, width: "37%", height: "37%" },
   leftWing: { left: "22%", top: "13%", transform: [{ rotate: "32deg" }] },
   rightWing: { left: "43%", top: "3%", transform: [{ rotate: "-36deg" }] },
-  feeler: { position: "absolute", top: "32%", right: "15%", width: "17%", height: "13%", transform: [{ rotate: "-23deg" }], borderTopWidth: 1, borderColor: colors.gold, borderRadius: 10 },
-  onboarding: { alignSelf: "center", width: "100%", maxWidth: 510, padding: 25, gap: 16, flexGrow: 1, justifyContent: "center" },
+  feeler: { position: "absolute", top: "32%", right: "15%", width: "17%", height: "13%", transform: [{ rotate: "-23deg" }], borderTopWidth: border.thin, borderColor: colors.accent, borderRadius: 10 },
+  onboarding: { alignSelf: "center", width: "100%", maxWidth: 510, padding: 25, gap: space[16], flexGrow: 1, justifyContent: "center" },
 });

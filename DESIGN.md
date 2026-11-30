@@ -1,0 +1,39 @@
+# Sistema de diseño de Panal
+
+Panal combina fondos crema, superficies claras, morado para identidad y selección, y miel para destacar acciones de pareja. La serif da personalidad a la marca y a los títulos grandes. La tipografía del sistema se usa para la lectura, los formularios y la navegación. Las abejas, órbitas y hexágonos son recursos decorativos de la marca y sus proporciones se mantienen en los componentes que los dibujan.
+
+## Tokens de diseño
+
+Los valores compartidos se definen en [src/design.js](src/design.js). Las medidas corresponden a unidades lógicas de React Native.
+
+| Grupo | Tokens y valores | Uso en Panal |
+|---|---|---|
+| Superficies | `canvas` #fbf7f1, `surface` #fffdf9, `divider` #e7d8e8, `scrim` #20102a92 | Fondo general, tarjetas, separadores y fondo del modal. |
+| Texto | `text` #2b1734, `textMuted` #6b5874, `onBrandMuted` #f5e7fc | Texto principal, secundario y secundario sobre morado. |
+| Marca | `brand` #4c007d, `brandSubtle` #efe2f5, `accent` #f6c65d, `accentSubtle` #fce9bc, `accentText` #69430a | CTA principal, controles suaves, CTA miel, etiquetas de estado y texto sobre miel suave. |
+| Estados | `danger` #9e2841, `dangerSubtle` #fae6e8, `success` #176450, `info` #315685 | Validación, acciones destructivas y avisos. |
+| Límites interactivos | `controlBorder` #96859d, `border.thin` 1 | Contorno de campos. El separador de superficies usa `divider`. |
+| Familia tipográfica | `displayFont` Georgia en iOS, serif del sistema en Android, Georgia con respaldo serif en web | Marca, títulos de página, hero y portada. |
+| Cuerpo y pesos | `fontSize` 11, 12, 14, 15, 16, 17. `weight` 500, 600, 700, 800, 900. `lineHeight` 20 y 22 | Antetítulos, etiquetas, cuerpo, campos y títulos de elementos. |
+| Jerarquía tipográfica | `type.body` 15/22, `type.section` 20/800, `type.pageTitle` 42/47/700, `type.heroTitle` 32/37/700, `type.dialogTitle` 24/900 | Títulos y texto según el nivel de la interfaz. La portada conserva 43/46 en versión compacta y 62/66 en versión amplia. |
+| Espaciado | `space` 4, 6, 8, 9, 10, 12, 13, 15, 16, 20, 24, 32 | Valores recurrentes del proyecto. Agrupan iconos y etiquetas, campos, contenido de tarjetas y márgenes entre secciones. |
+| Radios | `radius` control 12, botón 13, mosaico 15, avatar 16, tarjeta 20 y diálogo 24 | Siluetas de controles, selección, avatares y superficies. |
+| Dimensiones | `size` interacción 44 iOS / 48 Android y web, botón 48, campo 49, superficie del icono 44, avatar 52, contenido 780 | Mínimos táctiles, siluetas visuales y ancho máximo del contenido del panel. |
+| Elevación | `elevation.floating` elevación 6, sombra tinta al 18 %, radio 12, desplazamiento vertical 5 | Avisos flotantes. Las tarjetas se delimitan mediante el borde. |
+
+## Componentes y composición
+
+- **Títulos y subtítulos.** `Title` combina antetítulo, encabezado de pantalla y descripción. Los encabezados de sección comparten `ui.section` y las descripciones usan `ui.body`. La portada y el onboarding comparten su título serif y conservan la jerarquía de entrada.
+- **Tarjetas y estados.** `cardSurface` comparte fondo, borde y radio entre tarjetas de datos, carga, error y vacío. Las tarjetas de datos y los estados mantienen el espaciado propio de su contenido. Una carga prolongada usa el mensaje contextual y el botón de reintento existentes.
+- **Botones y campos.** `Button` ofrece `primary` morado, `honey` para acciones destacadas, `soft` lavanda, `ghost` de texto y `danger` para acciones destructivas. `Field` y `DateField` usan el mismo contorno de campo y la misma señal de validación. `IconButton` separa el área táctil de la superficie visual.
+- **Diálogos y avisos.** `Sheet` mantiene el ancho máximo de 540, el encabezado con cierre y el contenido desplazable. Los errores de guardado permanecen dentro del formulario. El aviso flotante respeta el área segura y la altura medida de la barra inferior.
+- **Selección y navegación.** Categorías y filtros aplican `filledSelection` con texto claro. La barra inferior mantiene sus cuatro destinos, iconos y etiquetas. La pestaña activa usa relleno lavanda, contorno morado y etiqueta de mayor peso. Los estados de selección se exponen a tecnologías de asistencia.
+
+## Accesibilidad y convenciones
+
+- Conservar los mínimos táctiles, la separación entre acciones, la restauración de foco y las asociaciones entre campos y errores. La confirmación de un estado vacío sigue dependiendo de los datos recibidos.
+- El borde de campo mezcla 65 % de `textMuted` y 35 % de `divider`. Tiene **3,37:1** sobre la superficie y **3,21:1** sobre el fondo crema. El texto de los botones morado, miel, suave y destructivo alcanza **12,89:1**, **10,32:1**, **10,52:1** y **6,19:1**, respectivamente, en reposo. Al añadir variantes, revisar texto normal con el umbral de 4,5:1 y señales visuales necesarias con 3:1. [Contraste de texto](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) · [Contraste no textual](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
+- Usar alturas mínimas y permitir saltos de línea para que texto y acciones crezcan al ampliar la fuente. El formulario conserva el desplazamiento con teclado. La portada pasa a dos columnas a partir de 780 si el ancho dividido por la escala tipográfica llega a 560.
+- La opacidad al presionar un botón habilitado es 0,86. El cálculo sobre fondo crema y superficie clara conserva al menos 4,5:1 en todas las variantes. El botón miel también se comprobó sobre el hero morado.
+- Reutilizar los estilos compartidos por función. Las proporciones de ilustraciones, sus colores locales, el ancho del diálogo y los ajustes exclusivos de una pantalla se definen junto a esa vista.
+- Evitar variantes que difieran solo por unos píxeles, adornos que parezcan interactivos, divisores tenues usados como único límite de un campo y estados seleccionados señalados únicamente por cambios sutiles de color.

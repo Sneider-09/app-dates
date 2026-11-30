@@ -11,17 +11,11 @@ import IconClock from "@tabler/icons-react-native/IconClock";
 import IconHexagon from "@tabler/icons-react-native/IconHexagon";
 import IconInfoCircle from "@tabler/icons-react-native/IconInfoCircle";
 import IconX from "@tabler/icons-react-native/IconX";
+import { border, cardSurface, colors, elevation, fontSize, lineHeight, radius, size, space, type, weight } from "./design";
 import { dayKey, formatDay, parseDay, timeKey } from "./format";
-
-export const colors = {
-  background: "#fbf7f1", white: "#fffdf9", ink: "#2b1734", muted: "#6b5874",
-  purple: "#4c007d", lavender: "#efe2f5", border: "#e7d8e8", gold: "#f6c65d",
-  goldDark: "#69430a", danger: "#9e2841", success: "#176450", info: "#315685",
-};
 
 export const enter = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 const exit = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
-export const touchSize = Platform.OS === "ios" ? 44 : 48;
 export const DialogOpener = createContext(null);
 
 function restoreAccessibilityFocus(target) {
@@ -34,17 +28,17 @@ function restoreAccessibilityFocus(target) {
 export function Button({ children, onPress, icon: Icon, variant = "primary", disabled, busy, style, opensDialog }) {
   const opener = useContext(DialogOpener);
   const target = useRef(null);
-  const foreground = variant === "primary" ? colors.white : variant === "honey" ? colors.ink :
-    variant === "danger" ? colors.danger : colors.purple;
+  const foreground = variant === "primary" ? colors.surface : variant === "honey" ? colors.text :
+    variant === "danger" ? colors.danger : colors.brand;
   const background = {
-    primary: colors.purple, honey: colors.gold, soft: colors.lavender, ghost: "transparent", danger: "#fae6e8",
+    primary: colors.brand, honey: colors.accent, soft: colors.brandSubtle, ghost: "transparent", danger: colors.dangerSubtle,
   }[variant];
   return <Pressable ref={target} accessibilityRole="button" accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
     disabled={disabled || busy} onPress={opensDialog ? (event) => {
       if (opener) opener.current = target;
       onPress(event);
     } : onPress}
-    style={({ pressed }) => [styles.button, { backgroundColor: background, opacity: pressed || disabled ? 0.67 : 1 }, style]}>
+    style={({ pressed }) => [styles.button, { backgroundColor: background, opacity: disabled ? 0.67 : pressed ? 0.86 : 1 }, style]}>
     {busy ? <ActivityIndicator color={foreground} /> : Icon && <Icon size={20} strokeWidth={1.8} color={foreground} />}
     <Text style={[styles.buttonText, { color: foreground }]}>{children}</Text>
   </Pressable>;
@@ -58,7 +52,7 @@ export function Field({ label, error, multiline, ...props }) {
     <TextInput accessibilityLabel={!web && error ? label + ". " + error : label}
       accessibilityState={{ disabled: props.editable === false }}
       {...(web && error ? { "aria-describedby": errorId, "aria-invalid": true } : {})}
-      placeholderTextColor={colors.muted} multiline={multiline}
+      placeholderTextColor={colors.textMuted} multiline={multiline}
       style={[styles.input, multiline && styles.multiline, error && { borderColor: colors.danger }]} {...props} />
     {!!error && <ErrorText nativeID={errorId} field>{error}</ErrorText>}
   </View>;
@@ -97,7 +91,7 @@ export function DateField({ label, value, onChange, mode = "date", error, max, d
         if (open) close();
         else setOpen(true);
       }}>
-      <Clock size={19} color={colors.purple} />
+      <Clock size={19} color={colors.brand} />
       <Text style={[styles.body, styles.flexText]}>{value || emptyValue}</Text>
     </Pressable>
     {!!error && <ErrorText field>{error}</ErrorText>}
@@ -190,7 +184,7 @@ export function IconButton({ icon: Icon, label, onPress, disabled, tone }) {
     accessibilityState={{ disabled: !!disabled }}
     style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.65 }]}>
     <View style={[styles.iconSurface, tone === "dark" && styles.iconDark]}>
-      <Icon size={21} color={tone === "dark" ? colors.white : colors.purple} />
+      <Icon size={21} color={tone === "dark" ? colors.surface : colors.brand} />
     </View>
   </Pressable>;
 }
@@ -200,19 +194,19 @@ export function Toast({ item, dismiss, bottom = 0 }) {
   if (!item) return null;
   const [Icon, tint] = {
     success: [IconCheck, colors.success], error: [IconAlertCircle, colors.danger],
-    info: [IconInfoCircle, colors.info], warning: [IconAlertTriangle, colors.goldDark],
+    info: [IconInfoCircle, colors.info], warning: [IconAlertTriangle, colors.accentText],
   }[item.kind];
   return <Animated.View key={item.id} entering={enter} exiting={exit}
     style={[styles.toast, { bottom: bottom + insets.bottom + 14, borderLeftColor: tint }]}>
     <Icon size={23} color={tint} />
-    <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.body, { flex: 1, fontWeight: "700" }]}>{item.message}</Text>
+    <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.body, { flex: 1, fontWeight: weight.bold }]}>{item.message}</Text>
     <IconButton icon={IconX} label="Cerrar aviso" onPress={dismiss} />
   </Animated.View>;
 }
 
 export function Empty({ icon: Icon, title, description, action }) {
   return <View style={styles.empty}>
-    <View style={styles.emptyIcon}><Icon size={27} color={colors.purple} strokeWidth={1.6} /></View>
+    <View style={styles.emptyIcon}><Icon size={27} color={colors.brand} strokeWidth={1.6} /></View>
     <Text style={[styles.section, { textAlign: "center" }]}>{title}</Text>
     <Text style={[styles.body, { textAlign: "center" }]}>{description}</Text>
     {action}
@@ -220,29 +214,29 @@ export function Empty({ icon: Icon, title, description, action }) {
 }
 
 export const styles = StyleSheet.create({
-  button: { minHeight: 48, minWidth: touchSize, maxWidth: "100%", flexShrink: 1, paddingVertical: 11, paddingHorizontal: 15, borderRadius: 13, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  buttonText: { fontSize: 15, fontWeight: "800", flexShrink: 1, textAlign: "center" },
+  button: { minHeight: size.buttonHeight, minWidth: size.touch, maxWidth: "100%", flexShrink: 1, paddingVertical: 11, paddingHorizontal: space[15], borderRadius: radius.button, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[8] },
+  buttonText: { fontSize: fontSize.body, fontWeight: weight.heavy, flexShrink: 1, textAlign: "center" },
   flexText: { flexShrink: 1, minWidth: 0 },
-  field: { gap: 6 },
-  label: { fontSize: 14, fontWeight: "700", color: colors.ink },
-  input: { minHeight: 49, minWidth: touchSize, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.white, color: colors.ink, paddingHorizontal: 13, paddingVertical: 10, fontSize: 16 },
+  field: { gap: space[6] },
+  label: { fontSize: fontSize.label, fontWeight: weight.bold, color: colors.text },
+  input: { minHeight: size.fieldHeight, minWidth: size.touch, borderWidth: border.thin, borderColor: colors.controlBorder, borderRadius: radius.control, backgroundColor: colors.surface, color: colors.text, paddingHorizontal: space[13], paddingVertical: space[10], fontSize: fontSize.input },
   multiline: { minHeight: 100, textAlignVertical: "top" },
-  dateButton: { flexDirection: "row", alignItems: "center", gap: 9 },
-  error: { color: colors.danger, fontSize: 14, lineHeight: 20 },
-  body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
-  section: { color: colors.ink, fontSize: 20, fontWeight: "800" },
+  dateButton: { flexDirection: "row", alignItems: "center", gap: space[9] },
+  error: { color: colors.danger, fontSize: fontSize.label, lineHeight: lineHeight.compact },
+  body: { ...type.body, color: colors.textMuted },
+  section: { ...type.section, color: colors.text },
   hexes: { position: "absolute", top: -19, right: -16 },
-  overlay: { flex: 1, backgroundColor: "#20102a92" },
-  keyboard: { flex: 1, justifyContent: "center", padding: 16 },
-  sheet: { width: "100%", maxWidth: 540, maxHeight: "94%", alignSelf: "center", backgroundColor: colors.background, borderRadius: 24, overflow: "hidden" },
+  overlay: { flex: 1, backgroundColor: colors.scrim },
+  keyboard: { flex: 1, justifyContent: "center", padding: space[16] },
+  sheet: { width: "100%", maxWidth: 540, maxHeight: "94%", alignSelf: "center", backgroundColor: colors.canvas, borderRadius: radius.dialog, overflow: "hidden" },
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
-  sheetHeader: { padding: 20, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: "row", gap: 8, alignItems: "flex-start" },
-  sheetTitle: { color: colors.purple, fontSize: 24, fontWeight: "900" },
-  sheetContent: { padding: 20, gap: 15 },
-  iconButton: { width: touchSize, height: touchSize, alignItems: "center", justifyContent: "center" },
-  iconSurface: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.lavender, alignItems: "center", justifyContent: "center" },
-  iconDark: { width: 32, height: 32, borderRadius: 8, backgroundColor: colors.purple },
-  toast: { position: "absolute", alignSelf: "center", zIndex: 10, width: "92%", maxWidth: 480, borderLeftWidth: 5, borderRadius: 14, backgroundColor: colors.white, padding: 9, gap: 8, flexDirection: "row", alignItems: "center", elevation: 6, shadowColor: colors.ink, shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 5 } },
-  empty: { alignItems: "center", gap: 9, backgroundColor: colors.white, padding: 24, borderRadius: 20, borderColor: colors.border, borderWidth: 1 },
-  emptyIcon: { width: 53, height: 53, borderRadius: 18, backgroundColor: colors.lavender, alignItems: "center", justifyContent: "center" },
+  sheetHeader: { padding: space[20], borderBottomWidth: border.thin, borderBottomColor: colors.divider, flexDirection: "row", gap: space[8], alignItems: "flex-start" },
+  sheetTitle: { ...type.dialogTitle, color: colors.brand },
+  sheetContent: { padding: space[20], gap: space[15] },
+  iconButton: { width: size.touch, height: size.touch, alignItems: "center", justifyContent: "center" },
+  iconSurface: { width: size.iconSurface, height: size.iconSurface, borderRadius: radius.control, backgroundColor: colors.brandSubtle, alignItems: "center", justifyContent: "center" },
+  iconDark: { width: 32, height: 32, borderRadius: 8, backgroundColor: colors.brand },
+  toast: { position: "absolute", alignSelf: "center", zIndex: 10, width: "92%", maxWidth: 480, borderLeftWidth: 5, borderRadius: 14, backgroundColor: colors.surface, padding: space[9], gap: space[8], flexDirection: "row", alignItems: "center", ...elevation.floating },
+  empty: { alignItems: "center", gap: space[9], ...cardSurface, padding: space[24] },
+  emptyIcon: { width: 53, height: 53, borderRadius: 18, backgroundColor: colors.brandSubtle, alignItems: "center", justifyContent: "center" },
 });

@@ -20,10 +20,10 @@ import IconUser from "@tabler/icons-react-native/IconUser";
 import IconX from "@tabler/icons-react-native/IconX";
 import { auth, finishPlan, observeDocument, observeList, resolveInvitation, saveReview, sendInvitation } from "./store";
 import { signOut } from "firebase/auth";
-import { Button, Empty, ErrorText, Field, Hexes, LoadState, Sheet, announceValidation, colors, touchSize, styles as ui } from "./ui";
+import { Button, Empty, ErrorText, Field, Hexes, LoadState, Sheet, announceValidation, styles as ui } from "./ui";
+import { border, cardSurface, colors, displayFont, filledSelection, fontSize, radius, size, space, type, weight } from "./design";
 import { Hearts, MediaStrip, ReviewEditor, useSubmission } from "./forms";
 import { formatDay } from "./format";
-import { serif } from "./Welcome";
 
 const LIVE_WAIT_MS = 10000;
 
@@ -61,7 +61,7 @@ export const tabs = [
   ["couple", "Panal", IconHexagon], ["profile", "Perfil", IconUser],
 ];
 
-export function Avatar({ profile, color = colors.lavender }) {
+export function Avatar({ profile, color = colors.brandSubtle }) {
   const name = profile?.name || "?";
   return <View style={[styles.avatar, { backgroundColor: color }]}>
     {profile?.photoURL ? <Image source={{ uri: profile.photoURL }} style={styles.avatar} /> :
@@ -78,8 +78,8 @@ export function Title({ eyebrow, title, detail }) {
 }
 
 function Badge({ text, honey }) {
-  return <View style={[styles.badge, honey && { backgroundColor: "#fce9bc" }]}>
-    <Text style={[styles.badgeText, honey && { color: colors.goldDark }]}>{text}</Text>
+  return <View style={[styles.badge, honey && { backgroundColor: colors.accentSubtle }]}>
+    <Text style={[styles.badgeText, honey && { color: colors.accentText }]}>{text}</Text>
   </View>;
 }
 
@@ -108,7 +108,7 @@ function PlanCard({ plan, onPress }) {
       <Text numberOfLines={2} style={ui.body}>{plan.location}</Text>
       <Badge text={plan.category} />
     </View>
-    <IconChevronRight size={19} color={colors.purple} />
+    <IconChevronRight size={19} color={colors.brand} />
   </Pressable>;
 }
 
@@ -121,7 +121,7 @@ export function Home({ profile, couple, relationshipState, agenda, onTab, onPlan
     {relationshipState ? <LoadState {...relationshipState} /> : <>
       <View style={styles.hero}>
         <Hexes />
-        <View style={styles.heroIcon}><IconHeart color={colors.gold} size={25} strokeWidth={1.6} /></View>
+        <View style={styles.heroIcon}><IconHeart color={colors.accent} size={25} strokeWidth={1.6} /></View>
         <Text style={styles.heroTitle}>{couple ? couple.nickname || "Nuestro panal" : "Todo empieza con un código"}</Text>
         <Text style={styles.heroText}>{couple ? "Organicen su próxima cita o vuelvan a sus recuerdos." : "Comparte tu código o introduce el de tu pareja para enviarle una invitación."}</Text>
         <Button opensDialog={!!couple} icon={couple ? IconPlus : IconArrowRight} variant="honey" style={{ alignSelf: "flex-start" }}
@@ -164,7 +164,7 @@ export function Agenda({ agenda, couple, relationshipState, onPlan, onCreate, on
         <View style={styles.tabs} accessibilityRole="tablist">
           {screens.map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
             onPress={() => setTab(key)} style={[styles.filter, tab === key && styles.filterActive]}>
-            <Text style={[ui.label, tab === key && { color: colors.white }]}>{label}</Text>
+            <Text style={[ui.label, tab === key && { color: colors.surface }]}>{label}</Text>
           </Pressable>)}
         </View>
         <Button opensDialog icon={IconPlus} variant="honey" style={{ alignSelf: "flex-start" }} onPress={onCreate}>Nueva cita</Button>
@@ -184,8 +184,8 @@ export function Profile({ profile, user, onEdit, notify }) {
     <Title eyebrow="CUENTA" title="Mi perfil" />
     <View style={styles.card}>
       <View style={styles.row}>
-        <Avatar profile={profile} color={colors.gold} />
-        <View style={{ flex: 1, gap: 4 }}><Text style={styles.itemTitle}>{profile.name}</Text><Text style={ui.body}>{user.email}</Text></View>
+        <Avatar profile={profile} color={colors.accent} />
+        <View style={{ flex: 1, gap: space[4] }}><Text style={styles.itemTitle}>{profile.name}</Text><Text style={ui.body}>{user.email}</Text></View>
       </View>
       <View style={styles.line} />
       <Text style={ui.label}>Cumpleaños</Text>
@@ -253,10 +253,10 @@ export function Couple({ profile, couple, members, relationshipState, partnerSta
       detail={couple ? "El espacio que comparten los dos." : "Intercambien un código. Quien lo comparte decide si acepta la invitación."} />
     {couple ? <View style={styles.hero}>
       <Hexes />
-      <View style={styles.row}><IconHeart color={colors.gold} /><Text style={styles.heroText}>RELACIÓN ACTIVA</Text></View>
+      <View style={styles.row}><IconHeart color={colors.accent} /><Text style={styles.heroText}>RELACIÓN ACTIVA</Text></View>
       <View style={styles.people}>
         {members.map((person) => <View key={person.id} style={styles.person}>
-          <Avatar profile={person} color={colors.gold} />
+          <Avatar profile={person} color={colors.accent} />
           <Text style={styles.heroText}>{couple.nicknames[person.id] || person.name}</Text>
         </View>)}
       </View>
@@ -279,7 +279,7 @@ export function Couple({ profile, couple, members, relationshipState, partnerSta
       </View>
     </>}
     {partnerState && <LoadState {...partnerState} />}
-    {[["Por responder", invitations.incoming], ["Enviadas", invitations.outgoing]].map(([label, list]) => <View key={label} style={{ gap: 10 }}>
+    {[["Por responder", invitations.incoming], ["Enviadas", invitations.outgoing]].map(([label, list]) => <View key={label} style={{ gap: space[10] }}>
         {section(label)}
         {!list.ready ? <LoadState loading="Cargando invitaciones…"
           error={list.error && "No se pudieron cargar estas invitaciones."}
@@ -332,7 +332,7 @@ export function PlanDetails({ plan, profile, members, onBack, onEdit, notify, co
     <Button variant="ghost" style={{ alignSelf: "flex-start" }} onPress={onBack}>Volver a la agenda</Button>
     <View style={styles.hero}>
       <Hexes />
-      <View style={styles.row}><IconSparkles color={colors.gold} size={18} /><Text style={styles.heroText}>{plan.category}</Text></View>
+      <View style={styles.row}><IconSparkles color={colors.accent} size={18} /><Text style={styles.heroText}>{plan.category}</Text></View>
       <Text accessibilityRole="header" style={styles.heroTitle}>{plan.title}</Text>
       <Text style={styles.heroText}>{dateLabel(plan.date)}</Text>
       <Text style={styles.heroText}>{completed ? "Completada" : plan.status === "cancelled" ? "Cancelada" : "Pendiente"}</Text>
@@ -390,30 +390,30 @@ export function PlanDetails({ plan, profile, members, onBack, onEdit, notify, co
 }
 
 export const styles = StyleSheet.create({
-  eyebrow: { color: colors.purple, fontSize: 11, letterSpacing: 2.1, fontWeight: "800" },
-  title: { color: colors.purple, fontFamily: serif, fontWeight: "700", fontSize: 42, lineHeight: 47, letterSpacing: -0.9 },
-  card: { backgroundColor: colors.white, borderRadius: 20, borderWidth: 1, borderColor: colors.border, gap: 12, padding: 16 },
-  hero: { backgroundColor: colors.purple, borderRadius: 25, padding: 21, gap: 13, overflow: "hidden" },
-  heroIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 13, backgroundColor: "#ffffff20" },
-  heroTitle: { color: colors.white, fontFamily: serif, fontSize: 32, lineHeight: 37, fontWeight: "700" },
-  heroText: { color: "#f5e7fc", fontWeight: "500", fontSize: 15, lineHeight: 22 },
-  row: { flexDirection: "row", gap: 10, alignItems: "center" },
-  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
-  between: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  code: { backgroundColor: "#ffffff20", color: colors.white, borderRadius: 12, fontWeight: "800", fontSize: 17, padding: 13, letterSpacing: 0.7 },
-  avatar: { height: 52, width: 52, borderRadius: 16, justifyContent: "center", alignItems: "center", overflow: "hidden" },
-  avatarText: { color: colors.purple, fontFamily: serif, fontWeight: "700", fontSize: 23 },
-  people: { flexDirection: "row", gap: 12 },
-  person: { flex: 1, gap: 7, alignItems: "center", padding: 10, borderRadius: 15, backgroundColor: "#ffffff14" },
-  line: { height: 1, backgroundColor: colors.border },
-  itemTitle: { color: colors.ink, fontSize: 17, fontWeight: "800", flexShrink: 1 },
+  eyebrow: { color: colors.brand, fontSize: fontSize.eyebrow, letterSpacing: 2.1, fontWeight: weight.heavy },
+  title: { ...type.pageTitle, color: colors.brand },
+  card: { ...cardSurface, gap: space[12], padding: space[16] },
+  hero: { backgroundColor: colors.brand, borderRadius: 25, padding: 21, gap: space[13], overflow: "hidden" },
+  heroIcon: { width: size.iconSurface, height: size.iconSurface, alignItems: "center", justifyContent: "center", borderRadius: radius.button, backgroundColor: "#ffffff20" },
+  heroTitle: { ...type.heroTitle, color: colors.surface },
+  heroText: { ...type.body, color: colors.onBrandMuted, fontWeight: weight.medium },
+  row: { flexDirection: "row", gap: space[10], alignItems: "center" },
+  wrap: { flexDirection: "row", flexWrap: "wrap", gap: space[8], alignItems: "center" },
+  between: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space[8] },
+  code: { backgroundColor: "#ffffff20", color: colors.surface, borderRadius: radius.control, fontWeight: weight.heavy, fontSize: fontSize.item, padding: space[13], letterSpacing: 0.7 },
+  avatar: { height: size.avatar, width: size.avatar, borderRadius: radius.avatar, justifyContent: "center", alignItems: "center", overflow: "hidden" },
+  avatarText: { color: colors.brand, fontFamily: displayFont, fontWeight: weight.bold, fontSize: 23 },
+  people: { flexDirection: "row", gap: space[12] },
+  person: { flex: 1, gap: 7, alignItems: "center", padding: space[10], borderRadius: radius.tile, backgroundColor: "#ffffff14" },
+  line: { height: border.thin, backgroundColor: colors.divider },
+  itemTitle: { color: colors.text, fontSize: fontSize.item, fontWeight: weight.heavy, flexShrink: 1 },
   planCard: { flexDirection: "row", alignItems: "center" },
-  dateTile: { backgroundColor: colors.lavender, width: 53, minHeight: 59, borderRadius: 15, alignItems: "center", justifyContent: "center" },
-  dateDay: { fontSize: 22, fontWeight: "900", color: colors.purple },
-  dateMonth: { color: colors.purple, fontSize: 12 },
-  badge: { backgroundColor: colors.lavender, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 9, alignSelf: "flex-start" },
-  badgeText: { color: colors.purple, fontSize: 12, fontWeight: "700" },
-  tabs: { flexDirection: "row", flexWrap: "wrap", backgroundColor: colors.lavender, borderRadius: 15, padding: 4, gap: 3 },
-  filter: { flexGrow: 1, minWidth: touchSize, minHeight: touchSize, maxWidth: "100%", paddingHorizontal: 9, paddingVertical: 12, alignItems: "center", justifyContent: "center", borderRadius: 11 },
-  filterActive: { backgroundColor: colors.purple },
+  dateTile: { backgroundColor: colors.brandSubtle, width: 53, minHeight: 59, borderRadius: radius.tile, alignItems: "center", justifyContent: "center" },
+  dateDay: { fontSize: 22, fontWeight: weight.black, color: colors.brand },
+  dateMonth: { color: colors.brand, fontSize: fontSize.caption },
+  badge: { backgroundColor: colors.brandSubtle, paddingHorizontal: space[8], paddingVertical: space[4], borderRadius: 9, alignSelf: "flex-start" },
+  badgeText: { color: colors.brand, fontSize: fontSize.caption, fontWeight: weight.bold },
+  tabs: { flexDirection: "row", flexWrap: "wrap", backgroundColor: colors.brandSubtle, borderRadius: radius.tile, padding: space[4], gap: 3 },
+  filter: { flexGrow: 1, minWidth: size.touch, minHeight: size.touch, maxWidth: "100%", paddingHorizontal: space[9], paddingVertical: space[12], alignItems: "center", justifyContent: "center", borderRadius: 11 },
+  filterActive: filledSelection,
 });

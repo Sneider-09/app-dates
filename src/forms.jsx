@@ -7,7 +7,8 @@ import IconPhotoPlus from "@tabler/icons-react-native/IconPhotoPlus";
 import IconPlayerPlay from "@tabler/icons-react-native/IconPlayerPlay";
 import IconX from "@tabler/icons-react-native/IconX";
 import * as ImagePicker from "expo-image-picker";
-import { Button, DateField, ErrorText, Field, IconButton, Sheet, announceValidation, colors, touchSize, styles as ui } from "./ui";
+import { Button, DateField, ErrorText, Field, IconButton, Sheet, announceValidation, styles as ui } from "./ui";
+import { colors, filledSelection, radius, size, space } from "./design";
 import { categories, dayKey, messageFor, parseDay, parsePlanDate, timeKey } from "./format";
 import { upload } from "./media";
 
@@ -139,7 +140,7 @@ export function PlanEditor({ plan, onSave, onClose }) {
       {categories.map((value) => <Pressable key={value} accessibilityRole="button"
         accessibilityState={{ selected: category === value, disabled: busy }} disabled={busy} onPress={() => setCategory(value)}
         style={[styles.chip, category === value && styles.selected]}>
-        <Text style={[ui.label, category === value && { color: colors.white }]}>{value}</Text>
+        <Text style={[ui.label, category === value && { color: colors.surface }]}>{value}</Text>
       </Pressable>)}
     </View>
     <Field label="Lugar o dirección" placeholder="Ej. Jardín Botánico, Bogotá" value={location}
@@ -163,7 +164,7 @@ export function Hearts({ rating, change, disabled, error }) {
     style={styles.row}>
     {[1, 2, 3, 4, 5].map((value) => {
       const Heart = value <= rating ? IconHeartFilled : IconHeart;
-      const icon = <Heart size={23} color={colors.purple} strokeWidth={1.5} />;
+      const icon = <Heart size={23} color={colors.brand} strokeWidth={1.5} />;
       const label = "Calificación: " + value + " de 5";
       return change ? <Pressable key={value} accessibilityRole={web ? "button" : "radio"}
         accessibilityLabel={!web && error ? label + ". " + error : label}
@@ -181,7 +182,7 @@ export function MediaStrip({ items, remove, disabled, notify }) {
   return <View style={styles.row}>
     {items.map((item, index) => {
       const type = item.type === "video" ? "video" : "foto";
-      const preview = item.type === "video" ? <IconPlayerPlay size={25} color={colors.purple} /> :
+      const preview = item.type === "video" ? <IconPlayerPlay size={25} color={colors.brand} /> :
         <Image source={{ uri: item.url || item.uri }} style={styles.media} />;
       return <View key={index} style={styles.media}>
         {item.url && !remove ? <Pressable style={styles.media} accessibilityRole="link"
@@ -243,11 +244,11 @@ export function ReviewEditor({ review, onSave, onClose }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  chip: { minHeight: touchSize, minWidth: touchSize, maxWidth: "100%", justifyContent: "center", paddingVertical: 10, paddingHorizontal: 13, backgroundColor: colors.lavender, borderRadius: 12 },
-  selected: { backgroundColor: colors.purple },
-  heart: { width: touchSize, height: touchSize, alignItems: "center", justifyContent: "center" },
-  media: { width: 64, height: 64, borderRadius: 10, backgroundColor: colors.lavender, alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space[8] },
+  chip: { minHeight: size.touch, minWidth: size.touch, maxWidth: "100%", justifyContent: "center", paddingVertical: space[10], paddingHorizontal: space[13], backgroundColor: colors.brandSubtle, borderRadius: radius.control },
+  selected: filledSelection,
+  heart: { width: size.touch, height: size.touch, alignItems: "center", justifyContent: "center" },
+  media: { width: 64, height: 64, borderRadius: 10, backgroundColor: colors.brandSubtle, alignItems: "center", justifyContent: "center" },
   remove: { position: "absolute", top: 0, right: 0 },
-  avatar: { width: 52, height: 52, borderRadius: 18 },
+  avatar: { width: size.avatar, height: size.avatar, borderRadius: radius.avatar },
 });

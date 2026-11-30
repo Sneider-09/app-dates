@@ -7,7 +7,8 @@ import { auth, observeDocument, observeList, savePlan, updateCouple, updateProfi
 import { Brand, Onboarding, Welcome } from "./src/Welcome";
 import { Agenda, AgendaLoadState, Avatar, Couple, Home, PlanDetails, Profile, tabs, useLive } from "./src/screens";
 import { CoupleEditor, PlanEditor, ProfileFields } from "./src/forms";
-import { Button, DialogOpener, ErrorText, LoadState, Sheet, Toast, colors, touchSize } from "./src/ui";
+import { Button, DialogOpener, ErrorText, LoadState, Sheet, Toast } from "./src/ui";
+import { border, colors, fontSize, radius, size, space, weight } from "./src/design";
 
 export default function App() {
   const session = useLive((next) => onAuthStateChanged(auth, next), auth ? "session" : null);
@@ -46,7 +47,7 @@ function Loading({ delayed, waiting, onRetry }) {
   return <View style={styles.center}>
     <Brand />
     {delayed ? <LoadState waiting={waiting} onRetry={onRetry} /> :
-      <ActivityIndicator color={colors.purple} size="large" />}
+      <ActivityIndicator color={colors.brand} size="large" />}
   </View>;
 }
 
@@ -150,8 +151,8 @@ function Dashboard({ user, profile, notify, setFooterHeight }) {
       <View style={styles.bar} accessibilityRole="tablist">
         {tabs.map(([key, label, Icon]) => <Pressable key={key} accessibilityRole="tab"
           accessibilityState={{ selected: tab === key }} onPress={() => go(key)} style={styles.navButton}>
-          <View style={[styles.navIcon, tab === key && styles.navActive]}><Icon size={22} strokeWidth={1.7} color={colors.purple} /></View>
-          <Text style={[styles.navText, tab === key && { color: colors.purple, fontWeight: "800" }]}>{label}</Text>
+          <View style={[styles.navIcon, tab === key && styles.navActive]}><Icon size={22} strokeWidth={1.7} color={colors.brand} /></View>
+          <Text style={[styles.navText, tab === key && styles.navTextActive]}>{label}</Text>
         </Pressable>)}
       </View>
     </View>
@@ -185,16 +186,18 @@ function ProfileEditor({ profile, close, notify }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, gap: 15 },
-  header: { borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.white },
-  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "100%", maxWidth: 780, alignSelf: "center", paddingHorizontal: 16, minHeight: 65, paddingVertical: 6 },
-  headerBar: { gap: 8 },
-  profileButton: { minWidth: touchSize, minHeight: touchSize, alignItems: "center", justifyContent: "center" },
-  content: { maxWidth: 780, alignSelf: "center", width: "100%", padding: 19, paddingBottom: 32, gap: 16 },
-  footer: { backgroundColor: colors.white, borderTopColor: colors.border, borderTopWidth: 1 },
-  navButton: { flex: 1, alignItems: "center", justifyContent: "center", gap: 4, minHeight: 48, minWidth: touchSize },
-  navIcon: { paddingHorizontal: 13, paddingVertical: 4, borderRadius: 12 },
-  navActive: { backgroundColor: colors.lavender },
-  navText: { color: colors.muted, fontSize: 12, fontWeight: "600", textAlign: "center", maxWidth: "100%" },
+  page: { flex: 1, backgroundColor: colors.canvas },
+  center: { flex: 1, justifyContent: "center", alignItems: "center", padding: space[24], gap: space[15] },
+  header: { borderBottomWidth: border.thin, borderBottomColor: colors.divider, backgroundColor: colors.surface },
+  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "100%", maxWidth: size.contentWidth, alignSelf: "center", paddingHorizontal: space[16], minHeight: 65, paddingVertical: space[6] },
+  headerBar: { gap: space[8] },
+  profileButton: { minWidth: size.touch, minHeight: size.touch, alignItems: "center", justifyContent: "center" },
+  content: { maxWidth: size.contentWidth, alignSelf: "center", width: "100%", padding: 19, paddingBottom: space[32], gap: space[16] },
+  footer: { backgroundColor: colors.surface, borderTopColor: colors.divider, borderTopWidth: border.thin },
+  navButton: { flex: 1, alignItems: "center", justifyContent: "center", gap: space[4], minHeight: size.buttonHeight, minWidth: size.touch },
+  navIcon: { paddingHorizontal: space[13] - border.thin, paddingVertical: space[4] - border.thin,
+    borderWidth: border.thin, borderColor: "transparent", borderRadius: radius.control },
+  navActive: { backgroundColor: colors.brandSubtle, borderColor: colors.brand },
+  navText: { color: colors.textMuted, fontSize: fontSize.caption, fontWeight: weight.semibold, textAlign: "center", maxWidth: "100%" },
+  navTextActive: { color: colors.brand, fontWeight: weight.heavy },
 });
