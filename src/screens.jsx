@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Image, Linking, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import IconArrowRight from "@tabler/icons-react-native/IconArrowRight";
 import IconCalendar from "@tabler/icons-react-native/IconCalendar";
@@ -95,9 +95,11 @@ function byDate(plans, key = "date") {
   return [...plans].sort((a, b) => (a[key]?.toMillis() || 0) - (b[key]?.toMillis() || 0));
 }
 
-function PlanCard({ plan, onPress }) {
+function PlanCard({ plan, onPlan }) {
+  const trigger = useRef(null);
   const date = plan.date?.toDate();
-  return <Pressable accessibilityRole="button" accessibilityLabel={"Abrir cita " + plan.title} onPress={onPress}
+  return <Pressable ref={trigger} accessibilityRole="button" accessibilityLabel={"Abrir cita " + plan.title}
+    onPress={() => onPlan(plan.id, trigger)}
     style={({ pressed }) => [styles.card, styles.planCard, pressed && { opacity: 0.72 }]}>
     <View style={styles.dateTile}>
       <Text style={styles.dateDay}>{date?.getDate() || "–"}</Text>
@@ -130,12 +132,12 @@ export function Home({ profile, couple, relationshipState, agenda, onTab, onPlan
       {couple && <>
         {section("Próximas citas", <Button variant="ghost" onPress={() => onTab("plans")}>Ver agenda</Button>)}
         {!agenda.ready ? <AgendaLoadState agenda={agenda} /> :
-          pending.length ? pending.slice(0, 3).map((plan) => <PlanCard key={plan.id} plan={plan} onPress={() => onPlan(plan.id)} />) :
+          pending.length ? pending.slice(0, 3).map((plan) => <PlanCard key={plan.id} plan={plan} onPlan={onPlan} />) :
           <Empty icon={IconCalendar} title={plans.length ? "Sin citas pendientes" : "Aún no hay citas"}
             description="Agrega un plan para reservar tiempo juntos." />}
         {!!memories.length && <>
           {section("Últimos recuerdos")}
-          {memories.slice(0, 3).map((plan) => <PlanCard key={plan.id} plan={plan} onPress={() => onPlan(plan.id)} />)}
+          {memories.slice(0, 3).map((plan) => <PlanCard key={plan.id} plan={plan} onPlan={onPlan} />)}
         </>}
       </>}
     </>}
@@ -150,11 +152,10 @@ export function AgendaLoadState({ agenda }) {
     onRetry={agenda.retry} />;
 }
 
-export function Agenda({ agenda, couple, relationshipState, onPlan, onCreate, onCouple }) {
+export function Agenda({ agenda, couple, relationshipState, filter, onFilter, onPlan, onCreate, onCouple }) {
   const plans = agenda.data ?? [];
-  const [tab, setTab] = useState("pending");
-  const filtered = byDate(plans.filter((plan) => plan.status === tab), tab === "completed" ? "completedAt" : "date");
-  if (tab !== "pending") filtered.reverse();
+  const filtered = byDate(plans.filter((plan) => plan.status === filter), filter === "completed" ? "completedAt" : "date");
+  if (filter !== "pending") filtered.reverse();
   return <>
     <Title eyebrow="AGENDA" title="Nuestras citas" detail="Elijan qué hacer, cuándo y dónde." />
     {relationshipState ? <LoadState {...relationshipState} /> :
@@ -162,17 +163,17 @@ export function Agenda({ agenda, couple, relationshipState, onPlan, onCreate, on
       action={<Button icon={IconArrowRight} onPress={onCouple}>Ir al panal</Button>} /> :
       <>
         <View style={styles.tabs} accessibilityRole="tablist">
-          {screens.map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
-            onPress={() => setTab(key)} style={[styles.filter, tab === key && styles.filterActive]}>
-            <Text style={[ui.label, tab === key && { color: colors.surface }]}>{label}</Text>
+          {screens.map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: filter === key }}
+            onPress={() => onFilter(key)} style={[styles.filter, filter === key && styles.filterActive]}>
+            <Text style={[ui.label, filter === key && { color: colors.surface }]}>{label}</Text>
           </Pressable>)}
         </View>
         <Button opensDialog icon={IconPlus} variant="honey" style={{ alignSelf: "flex-start" }} onPress={onCreate}>Nueva cita</Button>
         {!agenda.ready ? <AgendaLoadState agenda={agenda} /> :
           !plans.length ? <Empty icon={IconCalendar} title="Aún no hay citas" description="Crea una cita para empezar a planear juntos." /> :
-          filtered.length ? filtered.map((plan) => <PlanCard key={plan.id} plan={plan} onPress={() => onPlan(plan.id)} />) :
-          <Empty icon={IconCalendar} title={"Sin citas " + screens.find(([key]) => key === tab)[1].toLowerCase()}
-            description={tab === "pending" ? "Las citas por hacer aparecen aquí." : "Aquí aparecerán las citas con este estado."} />}
+          filtered.length ? filtered.map((plan) => <PlanCard key={plan.id} plan={plan} onPlan={onPlan} />) :
+          <Empty icon={IconCalendar} title={"Sin citas " + screens.find(([key]) => key === filter)[1].toLowerCase()}
+            description={filter === "pending" ? "Las citas por hacer aparecen aquí." : "Aquí aparecerán las citas con este estado."} />}
       </>}
   </>;
 }
@@ -314,7 +315,7 @@ export function Couple({ profile, couple, members, relationshipState, partnerSta
   </>;
 }
 
-export function PlanDetails({ plan, profile, members, onBack, onEdit, notify, couple, partnerState }) {
+export function PlanDetails({ plan, profile, members, onEdit, notify, couple, partnerState }) {
   const [confirm, setConfirm] = useState(null);
   const [editing, setEditing] = useState(false);
   const { busy, failure, run } = useSubmission();
@@ -329,7 +330,6 @@ export function PlanDetails({ plan, profile, members, onBack, onEdit, notify, co
   });
 
   return <>
-    <Button variant="ghost" style={{ alignSelf: "flex-start" }} onPress={onBack}>Volver a la agenda</Button>
     <View style={styles.hero}>
       <Hexes />
       <View style={styles.row}><IconSparkles color={colors.accent} size={18} /><Text style={styles.heroText}>{plan.category}</Text></View>

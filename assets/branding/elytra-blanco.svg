@@ -1,0 +1,6 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Panal abierto</title>
+  <g fill="#FFFFFF">
+    <path fill-rule="evenodd" d="M35 65L79 40Q85 37 91 40L117 54V212L35 164Q28 160 28 152V77Q28 69 35 65ZM51 82L94 106V144L51 120ZM139 54L165 40Q171 37 177 40L221 65Q228 69 228 77V152Q228 160 221 164L139 212ZM162 106L205 82V120L162 144Z"/>
+  </g>
+</svg>

@@ -25,7 +25,7 @@ function restoreAccessibilityFocus(target) {
   }));
 }
 
-export function Button({ children, onPress, icon: Icon, variant = "primary", disabled, busy, style, opensDialog }) {
+export function Button({ children, onPress, icon: Icon, variant = "primary", disabled, busy, style, opensDialog, ref }) {
   const opener = useContext(DialogOpener);
   const target = useRef(null);
   const foreground = variant === "primary" ? colors.surface : variant === "honey" ? colors.text :
@@ -33,7 +33,7 @@ export function Button({ children, onPress, icon: Icon, variant = "primary", dis
   const background = {
     primary: colors.brand, honey: colors.accent, soft: colors.brandSubtle, ghost: "transparent", danger: colors.dangerSubtle,
   }[variant];
-  return <Pressable ref={target} accessibilityRole="button" accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
+  return <Pressable ref={opensDialog ? target : ref} accessibilityRole="button" accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
     disabled={disabled || busy} onPress={opensDialog ? (event) => {
       if (opener) opener.current = target;
       onPress(event);

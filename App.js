@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { onAuthStateChanged, signOut } from "firebase/auth";
@@ -68,8 +68,12 @@ function Account({ user, notify, setFooterHeight }) {
 
 function Dashboard({ user, profile, notify, setFooterHeight }) {
   const [tab, setTab] = useState("home");
-  const [planId, setPlanId] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [agendaFilter, setAgendaFilter] = useState("pending");
   const [editor, setEditor] = useState(null);
+  const detailBack = useRef(null);
+  const returnFocus = useRef(null);
+  const tabButtons = useRef({});
   useEffect(() => () => setFooterHeight(0), [setFooterHeight]);
   const uid = user.uid;
   const link = useLive((next, fail) => observeDocument(["links", uid], next, fail), uid);
@@ -80,7 +84,8 @@ function Dashboard({ user, profile, notify, setFooterHeight }) {
   const partner = useLive((next, fail) => observeDocument(["users", partnerId], next, fail), partnerId);
   const members = partnerId ? [profile, partner.data || { id: partnerId, name: "Mi pareja" }] : [profile];
   const agenda = useLive((next, fail) => observeList(["plans"], [["coupleId", coupleId]], next, fail), coupleId);
-  const selectedPlan = agenda.data?.find((plan) => plan.id === planId);
+  const selectedPlan = detail?.coupleId === coupleId
+    ? agenda.data?.find((plan) => plan.id === detail?.id) : undefined;
   const incoming = useLive((next, fail) => observeList(["invitations"], [["to", uid]], next, fail), uid + ":to");
   const outgoing = useLive((next, fail) => observeList(["invitations"], [["from", uid]], next, fail), uid + ":from");
   const relationshipState = !link.ready ? {
@@ -101,32 +106,61 @@ function Dashboard({ user, profile, notify, setFooterHeight }) {
     onRetry: partner.retry,
   } : null;
 
+  const closePlan = useCallback(() => {
+    returnFocus.current = detail;
+    setDetail(null);
+    setEditor(null);
+  }, [detail]);
+
   useEffect(() => {
-    if (!planId || Platform.OS === "web") return;
+    if (!detail || Platform.OS !== "android") return;
     const listener = BackHandler.addEventListener("hardwareBackPress", () => {
-      setPlanId(null);
+      closePlan();
       return true;
     });
     return () => listener.remove();
-  }, [planId]);
+  }, [detail, closePlan]);
+
+  useEffect(() => {
+    const previous = returnFocus.current;
+    returnFocus.current = null;
+    if (!detail && !previous) return;
+    const frame = requestAnimationFrame(() => {
+      const target = detail ? detailBack.current : previous.trigger.current || tabButtons.current[previous.origin];
+      if (!target) return;
+      if (Platform.OS === "web") target.focus({ preventScroll: true });
+      else AccessibilityInfo.sendAccessibilityEvent(target, "focus");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [detail]);
 
   const go = (next) => {
-    setPlanId(null);
+    if (detail && next === detail.origin) {
+      closePlan();
+      return;
+    }
+    setDetail(null);
+    setEditor(null);
     setTab(next);
   };
   const close = () => setEditor(null);
   const create = () => setEditor("newPlan");
-  const openPlan = (id) => {
-    setTab("plans");
-    setPlanId(id);
+  const openPlan = (id, trigger) => {
+    setDetail({ id, origin: tab, coupleId, trigger });
   };
+  const unavailable = detail && link.ready && (detail.coupleId !== coupleId ||
+    (agenda.ready && !selectedPlan) || (relation.ready && !couple));
+  useEffect(() => {
+    if (unavailable) setEditor((current) => current?.plan ? null : current);
+  }, [unavailable]);
+  const backLabel = detail?.origin === "home" ? "Volver a Inicio" : "Volver a la agenda";
   const planProps = { agenda, couple, relationshipState, onPlan: openPlan, onCreate: create };
   const activeTab = tab === "home" ? <Home {...planProps} profile={profile} onTab={go} /> :
     tab === "couple" ? <Couple profile={profile} couple={couple} members={members} notify={notify}
       relationshipState={relationshipState} partnerState={partnerState}
       onEdit={() => setEditor("couple")} invitations={{ incoming, outgoing }} /> :
     tab === "profile" ? <Profile profile={profile} user={user} onEdit={() => setEditor("profile")} notify={notify} /> :
-    <Agenda {...planProps} onCouple={() => go("couple")} />;
+    <Agenda {...planProps} filter={agendaFilter} onFilter={setAgendaFilter} onCouple={() => go("couple")} />;
 
   return <>
     <View style={styles.header}>
@@ -137,19 +171,31 @@ function Dashboard({ user, profile, notify, setFooterHeight }) {
         </Pressable>
       </View>
     </View>
-    <ScrollView key={planId || tab} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
-      keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-      {planId && couple && !relationshipState ? selectedPlan ?
-        <PlanDetails plan={selectedPlan} profile={profile} couple={couple} members={members} partnerState={partnerState}
-          onBack={() => setPlanId(null)} onEdit={() => setEditor("editPlan")} notify={notify} /> :
-        <>
-          <Button variant="ghost" onPress={() => setPlanId(null)}>Volver a la agenda</Button>
-          {agenda.ready ? <ErrorText>Esta cita ya no está disponible.</ErrorText> : <AgendaLoadState agenda={agenda} />}
-        </> : activeTab}
-    </ScrollView>
+    <View style={styles.body}>
+      <View style={styles.body} pointerEvents={detail ? "none" : "auto"}
+        accessibilityElementsHidden={!!detail} importantForAccessibility={detail ? "no-hide-descendants" : "auto"}
+        {...(Platform.OS === "web" && detail ? { inert: true } : {})}>
+        <ScrollView key={tab} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          {activeTab}
+        </ScrollView>
+      </View>
+      {detail && <View style={[StyleSheet.absoluteFill, styles.detail]}>
+        <ScrollView key={detail.id} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          <Button ref={detailBack} variant="ghost" style={styles.backButton} onPress={closePlan}>{backLabel}</Button>
+          {unavailable ? <ErrorText announce>Esta cita ya no está disponible.</ErrorText> :
+            relationshipState ? <LoadState {...relationshipState} /> :
+            selectedPlan && couple ?
+              <PlanDetails plan={selectedPlan} profile={profile} couple={couple} members={members} partnerState={partnerState}
+                onEdit={() => setEditor({ plan: selectedPlan, coupleId })} notify={notify} /> :
+              <AgendaLoadState agenda={agenda} />}
+        </ScrollView>
+      </View>}
+    </View>
     <View style={styles.footer} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>
       <View style={styles.bar} accessibilityRole="tablist">
-        {tabs.map(([key, label, Icon]) => <Pressable key={key} accessibilityRole="tab"
+        {tabs.map(([key, label, Icon]) => <Pressable key={key} ref={(node) => { tabButtons.current[key] = node; }} accessibilityRole="tab"
           accessibilityState={{ selected: tab === key }} onPress={() => go(key)} style={styles.navButton}>
           <View style={[styles.navIcon, tab === key && styles.navActive]}><Icon size={22} strokeWidth={1.7} color={colors.brand} /></View>
           <Text style={[styles.navText, tab === key && styles.navTextActive]}>{label}</Text>
@@ -163,10 +209,10 @@ function Dashboard({ user, profile, notify, setFooterHeight }) {
         close();
         notify("success", "Relación actualizada.");
       }} />}
-    {(editor === "newPlan" || (editor === "editPlan" && selectedPlan)) && couple && <PlanEditor
-      plan={editor === "editPlan" ? selectedPlan : undefined} onClose={close}
+    {((editor === "newPlan" && couple) || (editor?.plan && !unavailable)) && <PlanEditor
+      plan={editor?.plan} onClose={close}
       onSave={async (values) => {
-        await savePlan(couple.id, uid, values, editor === "editPlan" ? planId : undefined);
+        await savePlan(editor?.coupleId ?? couple.id, uid, values, editor?.plan?.id);
         close();
         if (editor === "newPlan") go("plans");
         notify("success", "Cita guardada.");
@@ -192,6 +238,9 @@ const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "100%", maxWidth: size.contentWidth, alignSelf: "center", paddingHorizontal: space[16], minHeight: 65, paddingVertical: space[6] },
   headerBar: { gap: space[8] },
   profileButton: { minWidth: size.touch, minHeight: size.touch, alignItems: "center", justifyContent: "center" },
+  body: { flex: 1 },
+  detail: { backgroundColor: colors.canvas },
+  backButton: { alignSelf: "flex-start" },
   content: { maxWidth: size.contentWidth, alignSelf: "center", width: "100%", padding: 19, paddingBottom: space[32], gap: space[16] },
   footer: { backgroundColor: colors.surface, borderTopColor: colors.divider, borderTopWidth: border.thin },
   navButton: { flex: 1, alignItems: "center", justifyContent: "center", gap: space[4], minHeight: size.buttonHeight, minWidth: size.touch },
