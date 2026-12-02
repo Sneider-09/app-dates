@@ -1,6 +1,8 @@
-# Panal
+# Elytra
 
 Aplicación de pareja en español para Android, iOS y web, hecha con React Native y Expo SDK 57. La interfaz combina superficies crema, bloques morados con base en **#4c007d** y acentos miel en una proporción visual 60/30/10.
+
+**Panal** es la sección donde la pareja gestiona su vínculo e invitaciones. Los SVG maestros de Elytra y sus criterios de uso están en el [sistema de diseño](DESIGN.md).
 
 ## Puesta en marcha
 

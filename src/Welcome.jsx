@@ -4,9 +4,10 @@ import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } f
 import IconArrowRight from "@tabler/icons-react-native/IconArrowRight";
 import IconCalendarHeart from "@tabler/icons-react-native/IconCalendarHeart";
 import IconHeart from "@tabler/icons-react-native/IconHeart";
-import IconHexagon from "@tabler/icons-react-native/IconHexagon";
 import IconLock from "@tabler/icons-react-native/IconLock";
 import IconSparkles from "@tabler/icons-react-native/IconSparkles";
+import { SvgXml } from "react-native-svg";
+import elytraLogo from "../assets/branding/elytra-violeta.svg";
 import { auth, configured, createProfile } from "./store";
 import { ProfileFields, useSubmission } from "./forms";
 import { Button, ErrorText, Field, Hexes, Sheet, announceValidation, styles as ui } from "./ui";
@@ -25,13 +26,12 @@ function Bee({ style, small }) {
   </View>;
 }
 
-export function Brand({ light = false }) {
+export function Brand() {
   return <View style={styles.brand}>
-    <View style={[styles.brandIcon, light && { backgroundColor: colors.accent }]}>
-      <IconHexagon size={27} color={light ? colors.brand : colors.surface} strokeWidth={1.6} />
-      <IconHeart size={13} color={light ? colors.brand : colors.accent} style={StyleSheet.absoluteFillObject} />
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+      <SvgXml xml={elytraLogo} override={{ width: 41, height: 41 }} />
     </View>
-    <Text style={[styles.brandName, light && { color: colors.surface }]}>Panal<Text style={{ color: light ? colors.accent : colors.brand }}>.</Text></Text>
+    <Text style={styles.brandName}>Elytra</Text>
   </View>;
 }
 
@@ -61,7 +61,7 @@ export function Welcome({ notify }) {
           <View style={styles.artBottom}><IconCalendarHeart size={20} color={colors.accent} /><Text style={styles.artCaption}>Citas, fotos y recuerdos compartidos</Text></View>
         </View>
         <View style={[styles.intro, wide && { flex: 1, padding: 28 }]}>
-          <Text accessibilityRole="header" style={[styles.headline, wide && { fontSize: 62, lineHeight: 66 }]}>Su historia, en un solo panal.</Text>
+          <Text accessibilityRole="header" style={[styles.headline, wide && { fontSize: 62, lineHeight: 66 }]}>Su historia, en un solo lugar.</Text>
           <Text style={styles.description}>Conéctate con tu pareja, hagan planes y guarden lo que más les gustó de cada cita.</Text>
           <Button opensDialog variant="honey" icon={IconArrowRight} onPress={() => setMode("register")}>Crear mi cuenta</Button>
           <Button opensDialog variant="ghost" onPress={() => setMode("login")}>Ya tengo cuenta</Button>
@@ -99,7 +99,7 @@ function AuthSheet({ mode, onClose, notify }) {
     });
   };
 
-  return <Sheet title={register ? "Crear mi cuenta" : "Volver a mi panal"} onClose={onClose} busy={busy}>
+  return <Sheet title={register ? "Crear mi cuenta en Elytra" : "Iniciar sesión en Elytra"} onClose={onClose} busy={busy}>
     <Field label="Correo electrónico" value={email} onChangeText={setEmail} editable={!busy}
       keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email"
       placeholder="tu@correo.com" error={checked && emailError} />
@@ -116,7 +116,7 @@ export function Onboarding({ user, notify }) {
   return <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
     keyboardShouldPersistTaps="handled" contentContainerStyle={styles.onboarding}>
     <Brand />
-    <Text style={styles.headline}>Cuéntanos sobre ti</Text>
+    <Text accessibilityRole="header" style={styles.headline}>Cuéntanos sobre ti</Text>
     <Text style={ui.body}>Tu nombre aparecerá en el panal cuando conectes con tu pareja.</Text>
     <ProfileFields onboarding onSave={async (fields) => {
       await createProfile(user, fields);
@@ -129,7 +129,6 @@ const styles = StyleSheet.create({
   page: { maxWidth: 1100, width: "100%", alignSelf: "center", padding: space[20], gap: 22, flexGrow: 1, justifyContent: "center" },
   top: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space[10] },
   brand: { flexDirection: "row", alignItems: "center", gap: space[9], flexShrink: 1 },
-  brandIcon: { width: 41, height: 41, backgroundColor: colors.brand, borderRadius: radius.button, justifyContent: "center", alignItems: "center" },
   brandName: { color: colors.text, fontFamily: displayFont, fontSize: 30, fontWeight: weight.bold, flexShrink: 1 },
   layout: { gap: space[20] },
   wide: { flexDirection: "row", alignItems: "center", gap: space[32] },

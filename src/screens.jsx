@@ -227,7 +227,7 @@ export function Couple({ profile, couple, members, relationshipState, partnerSta
   };
 
   const share = () => run(async () => {
-    const message = "Conéctate conmigo en Panal. Mi código es " + profile.code;
+    const message = "Conéctate conmigo en Elytra. Mi código es " + profile.code;
     if (Platform.OS === "web" && globalThis.navigator?.clipboard) {
       await globalThis.navigator.clipboard.writeText(profile.code);
       notify("success", "Código copiado.");

@@ -1,12 +1,39 @@
-# Sistema de diseño de Panal
+# Sistema de diseño de Elytra
 
-Panal combina fondos crema, superficies claras, morado para identidad y selección, y miel para destacar acciones de pareja. La serif da personalidad a la marca y a los títulos grandes. La tipografía del sistema se usa para la lectura, los formularios y la navegación. Las abejas, órbitas y hexágonos son recursos decorativos de la marca y sus proporciones se mantienen en los componentes que los dibujan.
+Elytra es el nombre oficial de la aplicación. Combina fondos crema, superficies claras, morado para identidad y selección, y miel para destacar acciones de pareja. La serif da personalidad al nombre y a los títulos grandes. La tipografía del sistema se usa para la lectura, los formularios y la navegación. Las abejas, órbitas y hexágonos se mantienen como recursos ilustrativos. **Panal** es la sección del vínculo de pareja.
+
+## Identidad gráfica
+
+Los SVG maestros están en [assets/branding](assets/branding). Las tres variantes tienen un lienzo de 256 × 256, un `viewBox="0 0 256 256"` y fondo transparente. Comparten un trazado con relleno par-impar que deja las perforaciones transparentes. El lienzo es cuadrado y el símbolo visible mide 200 × 173,5 unidades, aproximadamente 1,15:1. Los márgenes internos son 28 unidades a cada lado, 38,5 arriba y 44 abajo.
+
+| Variante | Fondo recomendado | Contraste |
+|---|---|---|
+| [Violeta](assets/branding/elytra-violeta.svg), `#4C007D` | Crema `canvas` o superficie clara `surface`. Coincide con el token `brand`. | 12,27:1 sobre crema y 12,89:1 sobre superficie. |
+| [Blanco](assets/branding/elytra-blanco.svg), `#FFFFFF` | Violeta `brand` o un fondo oscuro uniforme con contraste comprobado. | 13,10:1 sobre `brand`. |
+| [Negro](assets/branding/elytra-negro.svg), `#000000` | Aplicaciones monocromáticas sobre fondos claros. | 19,68:1 sobre crema y 20,67:1 sobre superficie. |
+
+Mantener el lienzo cuadrado, los huecos transparentes y las proporciones originales. Reservar como mínimo las 28 unidades de margen libre del maestro, escaladas con el símbolo, entre el trazado visible y otros elementos. Evitar recortes, rotaciones, recoloraciones y fondos que dificulten distinguir los huecos. En la app, el símbolo violeta acompaña al texto «Elytra». El símbolo se oculta a las tecnologías de asistencia para que el nombre se lea una sola vez.
+
+### Recursos propuestos para aprobación
+
+| Recurso | Propuesta |
+|---|---|
+| Icono principal de iOS y Android | PNG de 1024 × 1024, símbolo blanco centrado sobre violeta opaco, ancho visible del 68 % y esquinas cuadradas para permitir la máscara del sistema. |
+| Icono adaptativo de Android | PNG de primer plano de 1024 × 1024 transparente con símbolo blanco al 56 % de ancho visible y fondo `#4C007D`. Añadir una capa monocromática con la misma geometría y comprobar las máscaras del lanzador. |
+| Pantalla de arranque | PNG transparente de 1024 × 1024 con el símbolo violeta y márgenes del maestro. Fondo crema y ancho inicial de imagen de 160 unidades lógicas, sujeto a verificación en compilación. |
+| Favicon web | PNG fuente de 64 × 64 con símbolo blanco sobre violeta al 75 % de ancho visible. Revisar legibilidad de la salida a 16 y 32 píxeles. |
+
+La configuración actual de Expo carece de recursos personalizados para esos cuatro usos. Tras la aprobación se podrán configurar `icon`, `android.adaptiveIcon`, el complemento `expo-splash-screen` y `web.favicon`. [Iconos y pantalla de arranque de Expo](https://docs.expo.dev/develop/user-interface/splash-screen-and-app-icon/) · [Favicon en Expo](https://docs.expo.dev/guides/progressive-web-apps/)
+
+### Identificadores técnicos
+
+El slug de Expo y el nombre de npm siguen siendo `app-dates`. Cambiar el slug exige revisar la asociación con el proyecto de Expo o EAS y las referencias de publicación o automatización. Renombrar el paquete npm exigiría sincronizar `package.json` y el lockfile y revisar los consumidores que lo usen por nombre. Android e iOS mantienen `com.panal.appdates`, del que depende la identidad de cada app instalada. La configuración del repositorio carece de un `extra.eas.projectId` declarado. El nombre comercial se define en `expo.name`. [Configuración de Expo](https://docs.expo.dev/workflow/configuration/)
 
 ## Tokens de diseño
 
 Los valores compartidos se definen en [src/design.js](src/design.js). Las medidas corresponden a unidades lógicas de React Native.
 
-| Grupo | Tokens y valores | Uso en Panal |
+| Grupo | Tokens y valores | Uso en Elytra |
 |---|---|---|
 | Superficies | `canvas` #fbf7f1, `surface` #fffdf9, `divider` #e7d8e8, `scrim` #20102a92 | Fondo general, tarjetas, separadores y fondo del modal. |
 | Texto | `text` #2b1734, `textMuted` #6b5874, `onBrandMuted` #f5e7fc | Texto principal, secundario y secundario sobre morado. |
