@@ -15,6 +15,7 @@
     "@tabler/icons-react-native": "^3.45.0",
     "expo": "~57.0.7",
     "expo-image-picker": "^57.0.16",
+    "expo-splash-screen": "~57.0.12",
     "expo-status-bar": "~57.0.1",
     "firebase": "^11.10.0",
     "react": "19.2.3",

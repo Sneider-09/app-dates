@@ -1,64 +1,79 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import AnimatedSplash from "./src/AnimatedSplash";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth, observeDocument, observeList, savePlan, updateCouple, updateProfile } from "./src/store";
 import { Brand, Onboarding, Welcome } from "./src/Welcome";
 import { Agenda, AgendaLoadState, Avatar, Couple, Home, PlanDetails, Profile, tabs, useLive } from "./src/screens";
 import { CoupleEditor, PlanEditor, ProfileFields } from "./src/forms";
-import { Button, DialogOpener, ErrorText, LoadState, Sheet, Toast } from "./src/ui";
-import { border, colors, fontSize, radius, size, space, weight } from "./src/design";
+import { Button, DialogOpener, ErrorText, LoadState, MotionProvider, Sheet, Toast, styles as ui, useMotionReduced } from "./src/ui";
+import { border, colors, fontSize, motion, radius, size, space, weight } from "./src/design";
+
+const detailEasing = Easing.bezier(...motion.easing.out);
 
 export default function App() {
-  const session = useLive((next) => onAuthStateChanged(auth, next), auth ? "session" : null);
+  const session = useLive((next, fail) => onAuthStateChanged(auth, next, fail), auth ? "session" : null);
+  const [showSplash, setShowSplash] = useState(true);
+  const finishSplash = useCallback(() => setShowSplash(false), []);
   const user = session.data;
   const [toast, setToast] = useState(null);
   const [footerHeight, setFooterHeight] = useState(0);
-  const opener = useRef(null);
+  const opener = useRef({ trigger: null, sheet: null });
   const timer = useRef(null);
   const count = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const dismiss = useCallback(() => {
+  const dismiss = useCallback((id) => {
+    if (id !== count.current) return;
     clearTimeout(timer.current);
     setToast(null);
   }, []);
   const notify = useCallback((kind, message) => {
     clearTimeout(timer.current);
-    setToast({ kind, message, id: ++count.current });
-    timer.current = setTimeout(() => setToast(null), kind === "error" ? 5400 : 3900);
-  }, []);
+    const id = ++count.current;
+    setToast({ kind, message, id });
+    timer.current = setTimeout(() => dismiss(id), kind === "error" ? 5400 : 3900);
+  }, [dismiss]);
 
   return <SafeAreaProvider>
-    <DialogOpener.Provider value={opener}>
-      <SafeAreaView style={styles.page}>
-        <StatusBar style="dark" />
-        {auth && !session.ready ? <Loading delayed={session.delayed} onRetry={session.retry}
-          waiting="Todavía estamos comprobando tu sesión. Seguimos esperando una respuesta." /> : user ?
-          <Account key={user.uid} user={user} notify={notify} setFooterHeight={setFooterHeight} /> : <Welcome notify={notify} />}
-        <Toast item={toast} dismiss={dismiss} bottom={user ? footerHeight : 0} />
-      </SafeAreaView>
-    </DialogOpener.Provider>
+    <MotionProvider>
+      <DialogOpener.Provider value={opener}>
+        <StatusBar style={showSplash ? "light" : "dark"} />
+        <SafeAreaView style={styles.page} pointerEvents={showSplash ? "none" : "auto"}
+          accessibilityElementsHidden={showSplash} importantForAccessibility={showSplash ? "no-hide-descendants" : "auto"}
+          {...(Platform.OS === "web" && showSplash ? { inert: true } : {})}>
+          {auth && !session.ready ? <Loading delayed={session.delayed} onRetry={session.retry}
+            error={session.error && "No se pudo recuperar tu sesión."}
+            waiting="Todavía estamos comprobando tu sesión. Seguimos esperando una respuesta." /> : user ?
+            <Account key={user.uid} user={user} notify={notify} setFooterHeight={setFooterHeight} /> : <Welcome notify={notify} />}
+          <Toast item={toast} dismiss={dismiss} bottom={user ? footerHeight : 0} />
+        </SafeAreaView>
+        {showSplash && <AnimatedSplash onFinished={finishSplash} />}
+      </DialogOpener.Provider>
+    </MotionProvider>
   </SafeAreaProvider>;
 }
 
-function Loading({ delayed, waiting, onRetry }) {
-  return <View style={styles.center}>
+function Loading({ delayed, error, waiting, onRetry }) {
+  return <ScrollView style={ui.scrollViewport} contentContainerStyle={styles.center}>
     <Brand />
-    {delayed ? <LoadState waiting={waiting} onRetry={onRetry} /> :
+    {delayed || error ? <LoadState error={error} waiting={delayed && waiting} onRetry={onRetry} /> :
       <ActivityIndicator color={colors.brand} size="large" />}
-  </View>;
+  </ScrollView>;
 }
 
 function Account({ user, notify, setFooterHeight }) {
   const profile = useLive((next, fail) => observeDocument(["users", user.uid], next, fail), user.uid);
   if (profile.error) {
-    return <View style={styles.center}>
+    return <ScrollView style={ui.scrollViewport} contentContainerStyle={styles.center}>
       <ErrorText>No se pudo abrir tu perfil. Revisa tu conexión y la configuración de Firestore.</ErrorText>
       <Button onPress={profile.retry}>Reintentar</Button>
       <Button variant="ghost" onPress={() => signOut(auth).catch(() => notify("error", "No se pudo cerrar sesión."))}>Cerrar sesión</Button>
-    </View>;
+    </ScrollView>;
   }
   if (!profile.data) return profile.ready
     ? <Onboarding user={user} notify={notify} /> : <Loading delayed={profile.delayed} onRetry={profile.retry}
@@ -69,6 +84,8 @@ function Account({ user, notify, setFooterHeight }) {
 function Dashboard({ user, profile, notify, setFooterHeight }) {
   const [tab, setTab] = useState("home");
   const [detail, setDetail] = useState(null);
+  const activeDetail = detail && !detail.closing ? detail : null;
+  const reduced = useMotionReduced();
   const [agendaFilter, setAgendaFilter] = useState("pending");
   const [editor, setEditor] = useState(null);
   const detailBack = useRef(null);
@@ -107,35 +124,39 @@ function Dashboard({ user, profile, notify, setFooterHeight }) {
   } : null;
 
   const closePlan = useCallback(() => {
-    returnFocus.current = detail;
-    setDetail(null);
+    if (!activeDetail) return;
+    returnFocus.current = activeDetail;
+    setDetail(reduced ? null : { ...activeDetail, closing: true });
     setEditor(null);
-  }, [detail]);
+  }, [activeDetail, reduced]);
+  const removeClosedDetail = useCallback((closed) => {
+    setDetail((current) => current === closed ? null : current);
+  }, []);
 
   useEffect(() => {
-    if (!detail || Platform.OS !== "android") return;
+    if (!activeDetail || Platform.OS !== "android") return;
     const listener = BackHandler.addEventListener("hardwareBackPress", () => {
       closePlan();
       return true;
     });
     return () => listener.remove();
-  }, [detail, closePlan]);
+  }, [activeDetail, closePlan]);
 
   useEffect(() => {
     const previous = returnFocus.current;
     returnFocus.current = null;
-    if (!detail && !previous) return;
+    if (!activeDetail && !previous) return;
     const frame = requestAnimationFrame(() => {
-      const target = detail ? detailBack.current : previous.trigger.current || tabButtons.current[previous.origin];
+      const target = activeDetail ? detailBack.current : previous.trigger.current || tabButtons.current[previous.origin];
       if (!target) return;
       if (Platform.OS === "web") target.focus({ preventScroll: true });
       else AccessibilityInfo.sendAccessibilityEvent(target, "focus");
     });
     return () => cancelAnimationFrame(frame);
-  }, [detail]);
+  }, [activeDetail]);
 
   const go = (next) => {
-    if (detail && next === detail.origin) {
+    if (activeDetail && next === activeDetail.origin) {
       closePlan();
       return;
     }
@@ -172,16 +193,16 @@ function Dashboard({ user, profile, notify, setFooterHeight }) {
       </View>
     </View>
     <View style={styles.body}>
-      <View style={styles.body} pointerEvents={detail ? "none" : "auto"}
-        accessibilityElementsHidden={!!detail} importantForAccessibility={detail ? "no-hide-descendants" : "auto"}
-        {...(Platform.OS === "web" && detail ? { inert: true } : {})}>
-        <ScrollView key={tab} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
+      <View style={styles.body} pointerEvents={activeDetail ? "none" : "auto"}
+        accessibilityElementsHidden={!!activeDetail} importantForAccessibility={activeDetail ? "no-hide-descendants" : "auto"}
+        {...(Platform.OS === "web" && activeDetail ? { inert: true } : {})}>
+        <ScrollView key={tab} style={ui.scrollViewport} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           {activeTab}
         </ScrollView>
       </View>
-      {detail && <View style={[StyleSheet.absoluteFill, styles.detail]}>
-        <ScrollView key={detail.id} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
+      {detail && <DetailMotion key={detail.id} detail={detail} onExited={removeClosedDetail}>
+        <ScrollView key={detail.id} style={ui.scrollViewport} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <Button ref={detailBack} variant="ghost" style={styles.backButton} onPress={closePlan}>{backLabel}</Button>
           {unavailable ? <ErrorText announce>Esta cita ya no está disponible.</ErrorText> :
@@ -191,12 +212,13 @@ function Dashboard({ user, profile, notify, setFooterHeight }) {
                 onEdit={() => setEditor({ plan: selectedPlan, coupleId })} notify={notify} /> :
               <AgendaLoadState agenda={agenda} />}
         </ScrollView>
-      </View>}
+      </DetailMotion>}
     </View>
     <View style={styles.footer} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>
       <View style={styles.bar} accessibilityRole="tablist">
         {tabs.map(([key, label, Icon]) => <Pressable key={key} ref={(node) => { tabButtons.current[key] = node; }} accessibilityRole="tab"
-          accessibilityState={{ selected: tab === key }} onPress={() => go(key)} style={styles.navButton}>
+          accessibilityState={{ selected: tab === key }} onPress={() => go(key)}
+          style={({ pressed }) => [styles.navButton, pressed && ui.pressed]}>
           <View style={[styles.navIcon, tab === key && styles.navActive]}><Icon size={22} strokeWidth={1.7} color={colors.brand} /></View>
           <Text style={[styles.navText, tab === key && styles.navTextActive]}>{label}</Text>
         </Pressable>)}
@@ -220,6 +242,38 @@ function Dashboard({ user, profile, notify, setFooterHeight }) {
   </>;
 }
 
+function DetailMotion({ detail, onExited, children }) {
+  const reduced = useMotionReduced();
+  const closing = !!detail.closing;
+  const progress = useSharedValue(0);
+  const layer = useAnimatedStyle(() => {
+    const value = reduced ? Number(!closing) : progress.get();
+    return { opacity: value, transform: [{ translateY: motion.distance.detail * (1 - value) }] };
+  });
+  useLayoutEffect(() => {
+    if (reduced) {
+      progress.set(Number(!closing));
+      if (closing) onExited(detail);
+      return;
+    }
+    const finish = () => onExited(detail);
+    progress.set(withTiming(closing ? 0 : 1, {
+      duration: closing ? motion.duration.detailOut : motion.duration.detailIn,
+      easing: detailEasing,
+      reduceMotion: motion.reduceMotion,
+    }, (completed) => {
+      if (completed && closing) scheduleOnRN(finish);
+    }));
+    return () => cancelAnimation(progress);
+  }, [closing, detail, onExited, progress, reduced]);
+  return <Animated.View style={[StyleSheet.absoluteFill, styles.detail, layer]}
+    pointerEvents={closing ? "none" : "auto"} accessibilityElementsHidden={closing}
+    importantForAccessibility={closing ? "no-hide-descendants" : "auto"}
+    {...(Platform.OS === "web" && closing ? { inert: true } : {})}>
+    {children}
+  </Animated.View>;
+}
+
 function ProfileEditor({ profile, close, notify }) {
   const [busy, setBusy] = useState(false);
   return <Sheet title="Editar perfil" onClose={close} busy={busy}>
@@ -232,16 +286,16 @@ function ProfileEditor({ profile, close, notify }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.canvas },
-  center: { flex: 1, justifyContent: "center", alignItems: "center", padding: space[24], gap: space[15] },
+  page: { flex: 1, minHeight: 0, backgroundColor: colors.canvas },
+  center: { flexGrow: 1, justifyContent: "center", alignItems: "center", padding: space[24], gap: space[15] },
   header: { borderBottomWidth: border.thin, borderBottomColor: colors.divider, backgroundColor: colors.surface },
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "100%", maxWidth: size.contentWidth, alignSelf: "center", paddingHorizontal: space[16], minHeight: 65, paddingVertical: space[6] },
   headerBar: { gap: space[8] },
   profileButton: { minWidth: size.touch, minHeight: size.touch, alignItems: "center", justifyContent: "center" },
-  body: { flex: 1 },
+  body: { flex: 1, minHeight: 0 },
   detail: { backgroundColor: colors.canvas },
   backButton: { alignSelf: "flex-start" },
-  content: { maxWidth: size.contentWidth, alignSelf: "center", width: "100%", padding: 19, paddingBottom: space[32], gap: space[16] },
+  content: { flexShrink: 0, maxWidth: size.contentWidth, alignSelf: "center", width: "100%", padding: space[20], paddingBottom: space[32], gap: space[16] },
   footer: { backgroundColor: colors.surface, borderTopColor: colors.divider, borderTopWidth: border.thin },
   navButton: { flex: 1, alignItems: "center", justifyContent: "center", gap: space[4], minHeight: size.buttonHeight, minWidth: size.touch },
   navIcon: { paddingHorizontal: space[13] - border.thin, paddingVertical: space[4] - border.thin,

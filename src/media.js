@@ -1,5 +1,20 @@
 import { Platform } from "react-native";
 
+function postNativeMultipart(url, body) {
+  // React Native's networking layer accepts the local URI parts from ImagePicker.
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", url);
+    request.responseType = "json";
+    request.onload = () => resolve({
+      ok: request.status >= 200 && request.status < 300,
+      data: request.response,
+    });
+    request.onerror = () => reject(new Error("No se pudo conectar con Cloudinary. Revisa tu conexión e inténtalo de nuevo."));
+    request.send(body);
+  });
+}
+
 export async function upload(asset) {
   const cloud = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const preset = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
@@ -14,12 +29,16 @@ export async function upload(asset) {
     body.append("file", { uri: asset.uri, type: mime, name });
   }
   body.append("upload_preset", preset);
-  const response = await fetch("https://api.cloudinary.com/v1_1/" + cloud + "/" + type + "/upload", {
-    method: "POST", body,
-  });
-  const data = await response.json();
-  if (!response.ok || !data.secure_url) {
+  const url = "https://api.cloudinary.com/v1_1/" + cloud + "/" + type + "/upload";
+  let result;
+  if (Platform.OS === "web") {
+    const response = await fetch(url, { method: "POST", body });
+    result = { ok: response.ok, data: await response.json().catch(() => null) };
+  } else {
+    result = await postNativeMultipart(url, body);
+  }
+  if (!result.ok || !result.data?.secure_url) {
     throw new Error("Cloudinary no pudo guardar el archivo. Comprueba su tamaño o formato.");
   }
-  return { type, url: data.secure_url };
+  return { type, url: result.data.secure_url };
 }

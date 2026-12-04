@@ -42,7 +42,7 @@ export function Welcome({ notify }) {
 
 
   return <>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
+    <ScrollView style={ui.scrollViewport} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>
       <View style={styles.top}>
         <Brand />
         <Button opensDialog variant="soft" icon={IconLock} onPress={() => setMode("login")}>Iniciar sesión</Button>
@@ -113,7 +113,7 @@ function AuthSheet({ mode, onClose, notify }) {
 }
 
 export function Onboarding({ user, notify }) {
-  return <ScrollView automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
+  return <ScrollView style={ui.scrollViewport} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
     keyboardShouldPersistTaps="handled" contentContainerStyle={styles.onboarding}>
     <Brand />
     <Text accessibilityRole="header" style={styles.headline}>Cuéntanos sobre ti</Text>

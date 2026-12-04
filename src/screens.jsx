@@ -20,8 +20,8 @@ import IconUser from "@tabler/icons-react-native/IconUser";
 import IconX from "@tabler/icons-react-native/IconX";
 import { auth, finishPlan, observeDocument, observeList, resolveInvitation, saveReview, sendInvitation } from "./store";
 import { signOut } from "firebase/auth";
-import { Button, Empty, ErrorText, Field, Hexes, LoadState, Sheet, announceValidation, styles as ui } from "./ui";
-import { border, cardSurface, colors, displayFont, filledSelection, fontSize, radius, size, space, type, weight } from "./design";
+import { Button, Empty, ErrorText, Field, Hexes, LoadState, PressSurface, SelectionFeedback, Sheet, announceValidation, styles as ui } from "./ui";
+import { border, cardSurface, colors, displayFont, filledSelection, fontSize, motion, radius, size, space, type, weight } from "./design";
 import { Hearts, MediaStrip, ReviewEditor, useSubmission } from "./forms";
 import { formatDay } from "./format";
 
@@ -100,7 +100,8 @@ function PlanCard({ plan, onPlan }) {
   const date = plan.date?.toDate();
   return <Pressable ref={trigger} accessibilityRole="button" accessibilityLabel={"Abrir cita " + plan.title}
     onPress={() => onPlan(plan.id, trigger)}
-    style={({ pressed }) => [styles.card, styles.planCard, pressed && { opacity: 0.72 }]}>
+    style={({ pressed }) => pressed && ui.pressed}>
+    {({ pressed }) => <PressSurface pressed={pressed} scale={motion.scale.card} style={[styles.card, styles.planCard]}>
     <View style={styles.dateTile}>
       <Text style={styles.dateDay}>{date?.getDate() || "–"}</Text>
       <Text style={styles.dateMonth}>{date?.toLocaleDateString("es-CO", { month: "short" }) || ""}</Text>
@@ -111,6 +112,7 @@ function PlanCard({ plan, onPlan }) {
       <Badge text={plan.category} />
     </View>
     <IconChevronRight size={19} color={colors.brand} />
+    </PressSurface>}
   </Pressable>;
 }
 
@@ -121,12 +123,12 @@ export function Home({ profile, couple, relationshipState, agenda, onTab, onPlan
   return <>
     <Title eyebrow="INICIO" title={"Hola, " + profile.name.split(/\s+/)[0]} detail="Tu espacio para hacer planes en pareja." />
     {relationshipState ? <LoadState {...relationshipState} /> : <>
-      <View style={styles.hero}>
+      <View style={[styles.hero, styles.homeHero]}>
         <Hexes />
         <View style={styles.heroIcon}><IconHeart color={colors.accent} size={25} strokeWidth={1.6} /></View>
         <Text style={styles.heroTitle}>{couple ? couple.nickname || "Nuestro panal" : "Todo empieza con un código"}</Text>
         <Text style={styles.heroText}>{couple ? "Organicen su próxima cita o vuelvan a sus recuerdos." : "Comparte tu código o introduce el de tu pareja para enviarle una invitación."}</Text>
-        <Button opensDialog={!!couple} icon={couple ? IconPlus : IconArrowRight} variant="honey" style={{ alignSelf: "flex-start" }}
+        <Button opensDialog={!!couple} icon={couple ? IconPlus : IconArrowRight} variant="honey" style={styles.inlineAction}
           onPress={couple ? onCreate : () => onTab("couple")}>{couple ? "Nueva cita" : "Conectar con mi pareja"}</Button>
       </View>
       {couple && <>
@@ -134,7 +136,8 @@ export function Home({ profile, couple, relationshipState, agenda, onTab, onPlan
         {!agenda.ready ? <AgendaLoadState agenda={agenda} /> :
           pending.length ? pending.slice(0, 3).map((plan) => <PlanCard key={plan.id} plan={plan} onPlan={onPlan} />) :
           <Empty icon={IconCalendar} title={plans.length ? "Sin citas pendientes" : "Aún no hay citas"}
-            description="Agrega un plan para reservar tiempo juntos." />}
+            description={plans.length ? "Cuando creen una cita pendiente, aparecerá aquí." :
+              "Usen Nueva cita para elegir qué hacer, cuándo y dónde."} />}
         {!!memories.length && <>
           {section("Últimos recuerdos")}
           {memories.slice(0, 3).map((plan) => <PlanCard key={plan.id} plan={plan} onPlan={onPlan} />)}
@@ -159,12 +162,15 @@ export function Agenda({ agenda, couple, relationshipState, filter, onFilter, on
   return <>
     <Title eyebrow="AGENDA" title="Nuestras citas" detail="Elijan qué hacer, cuándo y dónde." />
     {relationshipState ? <LoadState {...relationshipState} /> :
-      !couple ? <Empty icon={IconCalendarHeart} title="Conecta con tu pareja" description="Cuando acepten la invitación podrán organizar sus citas."
-      action={<Button icon={IconArrowRight} onPress={onCouple}>Ir al panal</Button>} /> :
+      !couple ? <Empty icon={IconCalendarHeart} title="Conecta con tu pareja"
+        description="Compartan su código o respondan a una invitación en Panal para empezar a organizar sus citas."
+        action={<Button icon={IconArrowRight} onPress={onCouple}>Ir al panal</Button>} /> :
       <>
         <View style={styles.tabs} accessibilityRole="tablist">
           {screens.map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: filter === key }}
-            onPress={() => onFilter(key)} style={[styles.filter, filter === key && styles.filterActive]}>
+            onPress={() => onFilter(key)}
+            style={({ pressed }) => [styles.filter, filter === key && styles.filterActive, pressed && ui.pressed]}>
+            <SelectionFeedback selected={filter === key} />
             <Text style={[ui.label, filter === key && { color: colors.surface }]}>{label}</Text>
           </Pressable>)}
         </View>
@@ -280,13 +286,18 @@ export function Couple({ profile, couple, members, relationshipState, partnerSta
       </View>
     </>}
     {partnerState && <LoadState {...partnerState} />}
-    {[["Por responder", invitations.incoming], ["Enviadas", invitations.outgoing]].map(([label, list]) => <View key={label} style={{ gap: space[10] }}>
+    {[
+      ["Por responder", invitations.incoming, "No tienes invitaciones por responder."],
+      ["Enviadas", invitations.outgoing, "Todavía no has enviado invitaciones."],
+    ].map(([label, list, emptyMessage]) => <View key={label} style={{ gap: space[10] }}>
         {section(label)}
         {!list.ready ? <LoadState loading="Cargando invitaciones…"
           error={list.error && "No se pudieron cargar estas invitaciones."}
           waiting={list.delayed && "Todavía no podemos confirmar estas invitaciones. Seguimos esperando una respuesta."}
           onRetry={list.retry} /> :
-          !list.data.length ? <Text style={ui.body}>Sin invitaciones.</Text> :
+          !list.data.length ? <View style={styles.card}>
+            <Text style={ui.body}>{emptyMessage}</Text>
+          </View> :
           [...list.data].sort((a, b) => (b.updatedAt?.toMillis() || 0) - (a.updatedAt?.toMillis() || 0)).map((item) => {
           const incoming = item.to === profile.id;
           return <View key={item.id} style={styles.card}>
@@ -334,19 +345,21 @@ export function PlanDetails({ plan, profile, members, onEdit, notify, couple, pa
       <Hexes />
       <View style={styles.row}><IconSparkles color={colors.accent} size={18} /><Text style={styles.heroText}>{plan.category}</Text></View>
       <Text accessibilityRole="header" style={styles.heroTitle}>{plan.title}</Text>
-      <Text style={styles.heroText}>{dateLabel(plan.date)}</Text>
-      <Text style={styles.heroText}>{completed ? "Completada" : plan.status === "cancelled" ? "Cancelada" : "Pendiente"}</Text>
+      <View style={styles.wrap}>
+        <Text style={styles.heroText}>{dateLabel(plan.date)}</Text>
+        <Badge honey text={completed ? "Completada" : plan.status === "cancelled" ? "Cancelada" : "Pendiente"} />
+      </View>
     </View>
     <View style={styles.card}>
       <Text style={ui.section}>Lugar</Text>
       <Text style={ui.body}>{plan.location}</Text>
-      <Button icon={IconMapPin} variant="soft" onPress={() => {
+      <Button icon={IconMapPin} variant="soft" style={styles.inlineAction} onPress={() => {
         const url = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(plan.location);
         Linking.openURL(url).catch(() => notify("error", "No se pudo abrir el mapa."));
       }}>Ver en el mapa</Button>
       {!!plan.description && <><View style={styles.line} /><Text style={ui.section}>Notas</Text><Text style={ui.body}>{plan.description}</Text></>}
     </View>
-    {plan.status === "pending" && <View style={styles.wrap}>
+    {plan.status === "pending" && <View style={[styles.card, styles.wrap]}>
       <Button opensDialog icon={IconCheck} onPress={() => setConfirm("completed")}>Completar</Button>
       <Button opensDialog variant="soft" icon={IconEdit} onPress={onEdit}>Editar</Button>
       <Button opensDialog variant="danger" icon={IconX} onPress={() => setConfirm("cancelled")}>Cancelar cita</Button>
@@ -370,7 +383,7 @@ export function PlanDetails({ plan, profile, members, onEdit, notify, couple, pa
               <Text style={ui.body}>{review.comment}</Text>
               <MediaStrip items={review.media} notify={notify} />
             </> : <Text style={ui.body}>Aún no hay reseña.</Text>}
-            {isOwn && <Button opensDialog icon={IconStar} variant="soft" onPress={() => setEditing(true)}>{review ? "Editar reseña" : "Escribir reseña"}</Button>}
+            {isOwn && <Button opensDialog icon={IconStar} variant="soft" style={styles.inlineAction} onPress={() => setEditing(true)}>{review ? "Editar reseña" : "Escribir reseña"}</Button>}
           </View>;
         })}
     </>}
@@ -394,11 +407,13 @@ export const styles = StyleSheet.create({
   title: { ...type.pageTitle, color: colors.brand },
   card: { ...cardSurface, gap: space[12], padding: space[16] },
   hero: { backgroundColor: colors.brand, borderRadius: 25, padding: 21, gap: space[13], overflow: "hidden" },
+  homeHero: { padding: space[20], gap: space[12] },
   heroIcon: { width: size.iconSurface, height: size.iconSurface, alignItems: "center", justifyContent: "center", borderRadius: radius.button, backgroundColor: "#ffffff20" },
   heroTitle: { ...type.heroTitle, color: colors.surface },
   heroText: { ...type.body, color: colors.onBrandMuted, fontWeight: weight.medium },
   row: { flexDirection: "row", gap: space[10], alignItems: "center" },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: space[8], alignItems: "center" },
+  inlineAction: { alignSelf: "flex-start" },
   between: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space[8] },
   code: { backgroundColor: "#ffffff20", color: colors.surface, borderRadius: radius.control, fontWeight: weight.heavy, fontSize: fontSize.item, padding: space[13], letterSpacing: 0.7 },
   avatar: { height: size.avatar, width: size.avatar, borderRadius: radius.avatar, justifyContent: "center", alignItems: "center", overflow: "hidden" },

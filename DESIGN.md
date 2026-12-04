@@ -20,10 +20,25 @@ Mantener el lienzo cuadrado, los huecos transparentes y las proporciones origina
 |---|---|
 | Icono principal de iOS y Android | PNG de 1024 × 1024, símbolo blanco centrado sobre violeta opaco, ancho visible del 68 % y esquinas cuadradas para permitir la máscara del sistema. |
 | Icono adaptativo de Android | PNG de primer plano de 1024 × 1024 transparente con símbolo blanco al 56 % de ancho visible y fondo `#4C007D`. Añadir una capa monocromática con la misma geometría y comprobar las máscaras del lanzador. |
-| Pantalla de arranque | PNG transparente de 1024 × 1024 con el símbolo violeta y márgenes del maestro. Fondo crema y ancho inicial de imagen de 160 unidades lógicas, sujeto a verificación en compilación. |
 | Favicon web | PNG fuente de 64 × 64 con símbolo blanco sobre violeta al 75 % de ancho visible. Revisar legibilidad de la salida a 16 y 32 píxeles. |
 
-La configuración actual de Expo carece de recursos personalizados para esos cuatro usos. Tras la aprobación se podrán configurar `icon`, `android.adaptiveIcon`, el complemento `expo-splash-screen` y `web.favicon`. [Iconos y pantalla de arranque de Expo](https://docs.expo.dev/develop/user-interface/splash-screen-and-app-icon/) · [Favicon en Expo](https://docs.expo.dev/guides/progressive-web-apps/)
+Los iconos y el favicon quedan pendientes de aprobación. La pantalla de arranque se configura de forma independiente. [Iconos y pantalla de arranque de Expo](https://docs.expo.dev/develop/user-interface/splash-screen-and-app-icon/) · [Favicon en Expo](https://docs.expo.dev/guides/progressive-web-apps/)
+
+## Experiencia de arranque
+
+El arranque muestra el símbolo blanco centrado sobre el violeta `#4C007D`. Expo usa un [PNG transparente de 1024 × 1024](assets/branding/elytra-splash.png) rasterizado del maestro blanco, con su lienzo y márgenes originales. La configuración nativa y el primer fotograma de React comparten un ancho de 160 unidades lógicas. La geometría se conserva y los huecos usan relleno par-impar.
+
+| Tiempo desde el primer fotograma | Secuencia |
+|---|---|
+| 0–210 ms | Las dos mitades parten de la posición nativa y se separan 12 unidades por lado. La composición baja a escala 0,94 y opacidad 0,62. |
+| 210–850 ms | Las mitades vuelven a su posición original mientras la composición recupera tamaño y opacidad. |
+| 540–940 ms | Aparece el nombre «Elytra» con un desplazamiento ascendente de 8 unidades y un fundido. |
+| 940–1410 ms | La identidad queda estable. |
+| 1410–1660 ms | La capa violeta se desvanece sobre la pantalla que ya está renderizada. |
+
+Las transiciones usan la Bézier de salida `(0.23, 1, 0.32, 1)` y valores compartidos de Reanimated. Con movimiento reducido se muestra el símbolo estático hasta el traspaso y se retira sin esperar los 1660 ms. El arranque se ejecuta una vez por montaje de la aplicación. La recuperación de sesión y la carga del perfil avanzan en paralelo. Al terminar, una sesión pendiente muestra el indicador de carga y, si se demora, aparece la opción de reintentar. Un error de perfil conserva sus acciones de recuperación.
+
+El traspaso se comprueba en una compilación nativa de vista previa o producción. Expo Go permite revisar la secuencia de React y las rutas de autenticación, pero muestra su propia pantalla antes de montar la app. [SplashScreen de Expo SDK 57](https://docs.expo.dev/versions/v57.0.0/sdk/splash-screen/)
 
 ### Identificadores técnicos
 
@@ -55,6 +70,25 @@ Los valores compartidos se definen en [src/design.js](src/design.js). Las medida
 - **Botones y campos.** `Button` ofrece `primary` morado, `honey` para acciones destacadas, `soft` lavanda, `ghost` de texto y `danger` para acciones destructivas. `Field` y `DateField` usan el mismo contorno de campo y la misma señal de validación. `IconButton` separa el área táctil de la superficie visual.
 - **Diálogos y avisos.** `Sheet` mantiene el ancho máximo de 540, el encabezado con cierre y el contenido desplazable. Los errores de guardado permanecen dentro del formulario. El aviso flotante respeta el área segura y la altura medida de la barra inferior.
 - **Selección y navegación.** Categorías y filtros aplican `filledSelection` con texto claro. La barra inferior mantiene sus cuatro destinos, iconos y etiquetas. La pestaña activa usa relleno lavanda, contorno morado y etiqueta de mayor peso. Los estados de selección se exponen a tecnologías de asistencia.
+
+## Movimiento y retroalimentación
+
+Las fotos de una reseña se abren dentro de Elytra. Cuando hay varias, la miniatura y el visor muestran hasta tres capas. El visor conserva la proporción de la foto activa y ofrece controles anterior y siguiente con su posición en la colección.
+
+Los tokens `motion` de [src/design.js](src/design.js) reúnen duraciones, escalas, distancias, resorte y movimiento reducido. La curva compartida es Bézier de salida `(0.23, 1, 0.32, 1)`. La opacidad de pulsación es 0,86 y la de un botón deshabilitado explícitamente es 0,67.
+
+| Interacción | Propiedad y duración | Comportamiento |
+|---|---|---|
+| Botones principal y miel, tarjetas de cita | Escala 0,95 en botones y 0,97 en tarjetas. Compresión de 90 ms, vuelta de 170 ms y opacidad inmediata. | Se interpola la superficie interior y se conserva el área táctil. Las tarjetas de lista permanecen estables cuando cambian los datos. |
+| Categorías y filtros | Borde interior de escala 0,94 a 1 y opacidad en 180 ms. | La selección y sus resultados se aplican inmediatamente. Las pestañas cambian de inmediato. |
+| Corazones editables | Escala hasta 1,18 en 90 ms y retorno con resorte de 300 ms y amortiguación 0,86. | Solo responde el corazón pulsado. La calificación se aplica inmediatamente. |
+| Diálogo | Entrada por opacidad y escala 0,96 → 1 en 240 ms. Cierre inmediato. | Se conserva el ciclo de teclado, modal y foco. |
+| Aviso | Opacidad y desplazamiento vertical de 12 dp en nativo. Entrada de 230 ms y salida de 160 ms. | En web la salida usa el recorrido de 25 px del preset. Los avisos consecutivos reutilizan la vista visible. |
+| Detalle de cita | Opacidad y desplazamiento de 14 dp. Entrada en 250 ms y salida en 220 ms. | El origen permanece montado. Al regresar, recupera interacción y foco desde el inicio de la salida. |
+
+Las vistas desplazables ocupan el espacio disponible entre las barras y permiten que el contenido crezca según los datos y el tamaño de letra. Los estados vacíos explican qué falta y qué acción permite avanzar. Los diálogos ajustan su área desplazable al espacio disponible con el teclado.
+
+La preferencia del sistema se observa desde un único proveedor. Con movimiento reducido, los cambios son inmediatos y conservan las señales de selección y opacidad. Las animaciones interpolan opacidad, escala y desplazamiento sin cambiar dimensiones. Una pulsación siguiente puede interrumpir el retorno y la salida del detalle respeta una apertura posterior.
 
 ## Accesibilidad y convenciones
 

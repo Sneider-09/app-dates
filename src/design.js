@@ -1,4 +1,18 @@
 import { Platform } from "react-native";
+import { ReduceMotion } from "react-native-reanimated";
+
+export const motion = {
+  duration: { pressIn: 90, pressOut: 170, selection: 180, detailIn: 250, detailOut: 220,
+    sheetIn: 240, toastIn: 230, toastOut: 160, heartRise: 90 },
+  easing: { out: [0.23, 1, 0.32, 1] },
+  scale: { button: 0.95, card: 0.97, selection: 0.94, sheet: 0.96, heart: 1.18 },
+  distance: { detail: 14, toast: 12 },
+  heartSpring: { duration: 300, dampingRatio: 0.86 },
+  startup: { separate: 210, assemble: 640, nameDelay: 540, nameReveal: 400, exitAt: 1410, exit: 250,
+    markSize: 160, separation: 12, scale: 0.94, opacity: 0.62, nameOffset: 8 },
+  opacity: { pressed: 0.86, disabled: 0.67 },
+  reduceMotion: ReduceMotion.System,
+};
 
 export const colors = {
   canvas: "#fbf7f1",

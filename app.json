@@ -1,1 +1,40 @@
-{"expo":{"name":"Elytra","slug":"app-dates","version":"1.0.0","orientation":"portrait","userInterfaceStyle":"light","plugins":[["expo-image-picker",{"photosPermission":"Permite que Elytra acceda a las fotos y videos que quieras compartir.","cameraPermission":false,"microphonePermission":false}]],"ios":{"bundleIdentifier":"com.panal.appdates","supportsTablet":true},"android":{"package":"com.panal.appdates"},"web":{"name":"Elytra","shortName":"Elytra","description":"Un espacio para parejas, con citas, fotos y recuerdos compartidos."}}}
+{
+  "expo": {
+    "name": "Elytra",
+    "slug": "app-dates",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permite que Elytra acceda a las fotos y videos que quieras compartir.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#4c007d",
+          "image": "./assets/branding/elytra-splash.png",
+          "imageWidth": 160,
+          "resizeMode": "contain"
+        }
+      ]
+    ],
+    "ios": {
+      "bundleIdentifier": "com.panal.appdates",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.panal.appdates"
+    },
+    "web": {
+      "name": "Elytra",
+      "shortName": "Elytra",
+      "description": "Un espacio para parejas, con citas, fotos y recuerdos compartidos."
+    }
+  }
+}

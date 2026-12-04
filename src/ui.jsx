@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AccessibilityInfo, ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated, { cancelAnimation, cubicBezier, Easing, FadeInDown, FadeOutDown, useAnimatedStyle,
+  useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import IconAlertCircle from "@tabler/icons-react-native/IconAlertCircle";
 import IconAlertTriangle from "@tabler/icons-react-native/IconAlertTriangle";
@@ -11,36 +12,93 @@ import IconClock from "@tabler/icons-react-native/IconClock";
 import IconHexagon from "@tabler/icons-react-native/IconHexagon";
 import IconInfoCircle from "@tabler/icons-react-native/IconInfoCircle";
 import IconX from "@tabler/icons-react-native/IconX";
-import { border, cardSurface, colors, elevation, fontSize, lineHeight, radius, size, space, type, weight } from "./design";
+import { border, cardSurface, colors, elevation, fontSize, lineHeight, motion, radius, size, space, type, weight } from "./design";
 import { dayKey, formatDay, parseDay, timeKey } from "./format";
 
-export const enter = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
-const exit = FadeOut.duration(140).reduceMotion(ReduceMotion.System);
+const easeOut = Easing.bezier(...motion.easing.out);
+const toastEnter = FadeInDown.duration(motion.duration.toastIn).easing(easeOut).reduceMotion(motion.reduceMotion)
+  .withInitialValues({ opacity: 0, transform: [{ translateY: motion.distance.toast }] });
+const toastExit = FadeOutDown.duration(motion.duration.toastOut).easing(easeOut).reduceMotion(motion.reduceMotion)
+  .withTargetValues({ opacity: 0, transform: [{ translateY: motion.distance.toast }] });
+const transitionTimingFunction = cubicBezier(...motion.easing.out);
+const pressTransition = {
+  transitionProperty: "transform",
+  transitionTimingFunction,
+};
+const MotionPreference = createContext(false);
 export const DialogOpener = createContext(null);
 
-function restoreAccessibilityFocus(target) {
+export function MotionProvider({ children }) {
+  const initial = useReducedMotion();
+  const [reduced, setReduced] = useState(initial);
+  useEffect(() => {
+    let active = true;
+    let changed = false;
+    const listener = AccessibilityInfo.addEventListener("reduceMotionChanged", (enabled) => {
+      changed = true;
+      setReduced(enabled);
+    });
+    AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (active && !changed) setReduced(enabled);
+    }).catch(() => {});
+    return () => {
+      active = false;
+      listener?.remove();
+    };
+  }, []);
+  return <MotionPreference.Provider value={reduced}>{children}</MotionPreference.Provider>;
+}
+
+export function useMotionReduced() {
+  return useContext(MotionPreference);
+}
+
+export function PressSurface({ pressed, scale, style, children }) {
+  const reduced = useMotionReduced();
+  return <Animated.View style={[style, { transform: [{ scale: pressed && !reduced ? scale : 1 }] },
+    !reduced && [pressTransition, { transitionDuration: pressed ? motion.duration.pressIn : motion.duration.pressOut }]]}>
+    {children}
+  </Animated.View>;
+}
+
+export function SelectionFeedback({ selected }) {
+  const reduced = useMotionReduced();
+  return <Animated.View pointerEvents="none" accessible={false}
+    style={[styles.selectionFeedback, { opacity: selected ? 1 : 0, transform: [{ scale: selected || reduced ? 1 : motion.scale.selection }] },
+      !reduced && { transitionProperty: ["opacity", "transform"], transitionDuration: motion.duration.selection, transitionTimingFunction }]} />;
+}
+
+function restoreAccessibilityFocus(target, canRestore) {
   // Wait for the native dialog to release accessibility focus.
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (target.current) AccessibilityInfo.sendAccessibilityEvent(target.current, "focus");
+    if (target.current && (!canRestore || canRestore())) AccessibilityInfo.sendAccessibilityEvent(target.current, "focus");
   }));
 }
 
 export function Button({ children, onPress, icon: Icon, variant = "primary", disabled, busy, style, opensDialog, ref }) {
   const opener = useContext(DialogOpener);
   const target = useRef(null);
+  const scales = variant === "primary" || variant === "honey";
+  const inactive = !!(disabled || busy);
   const foreground = variant === "primary" ? colors.surface : variant === "honey" ? colors.text :
     variant === "danger" ? colors.danger : colors.brand;
   const background = {
     primary: colors.brand, honey: colors.accent, soft: colors.brandSubtle, ghost: "transparent", danger: colors.dangerSubtle,
   }[variant];
-  return <Pressable ref={opensDialog ? target : ref} accessibilityRole="button" accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
-    disabled={disabled || busy} onPress={opensDialog ? (event) => {
-      if (opener) opener.current = target;
-      onPress(event);
-    } : onPress}
-    style={({ pressed }) => [styles.button, { backgroundColor: background, opacity: disabled ? 0.67 : pressed ? 0.86 : 1 }, style]}>
+  const content = <>
     {busy ? <ActivityIndicator color={foreground} /> : Icon && <Icon size={20} strokeWidth={1.8} color={foreground} />}
     <Text style={[styles.buttonText, { color: foreground }]}>{children}</Text>
+  </>;
+  const surface = [styles.button, { backgroundColor: background }];
+  return <Pressable ref={opensDialog ? target : ref} accessibilityRole="button" accessibilityState={{ disabled: inactive, busy: !!busy }}
+    disabled={disabled || busy} onPress={opensDialog ? (event) => {
+      if (opener) opener.current.trigger = target;
+      onPress(event);
+    } : onPress}
+    style={({ pressed }) => [styles.buttonTarget, !scales && surface, { opacity: disabled ? motion.opacity.disabled :
+      pressed && !inactive ? motion.opacity.pressed : 1 }, style]}>
+    {scales ? ({ pressed }) => <PressSurface pressed={pressed && !inactive} scale={motion.scale.button}
+      style={[surface, styles.buttonSurface]}>{content}</PressSurface> : content}
   </Pressable>;
 }
 
@@ -82,7 +140,8 @@ export function DateField({ label, value, onChange, mode = "date", error, max, d
   const selectedValue = value ? mode === "date" ? formatDay(value) : value : "Sin seleccionar";
   return <View style={styles.field}>
     <Text style={styles.label}>{label}</Text>
-    <Pressable ref={trigger} style={[styles.input, styles.dateButton, error && { borderColor: colors.danger }]}
+    <Pressable ref={trigger} style={({ pressed }) => [styles.input, styles.dateButton, error && { borderColor: colors.danger },
+      pressed && !disabled && styles.pressed]}
       accessibilityRole="button" accessibilityLabel={error ? label + ". " + error : label}
       accessibilityValue={{ text: selectedValue }}
       accessibilityState={{ disabled: !!disabled, expanded: open }}
@@ -140,17 +199,32 @@ export function Hexes() {
 }
 
 export function Sheet({ title, subtitle, onClose, busy, children }) {
+  const reduced = useMotionReduced();
+  const progress = useSharedValue(0);
+  const entrance = useAnimatedStyle(() => {
+    const value = reduced ? 1 : progress.get();
+    return { opacity: value, transform: [{ scale: motion.scale.sheet + (1 - motion.scale.sheet) * value }] };
+  });
+  useLayoutEffect(() => {
+    progress.set(reduced ? 1 : withTiming(1, {
+      duration: motion.duration.sheetIn, easing: easeOut, reduceMotion: motion.reduceMotion,
+    }));
+    return () => cancelAnimation(progress);
+  }, [progress, reduced]);
   const opener = useContext(DialogOpener);
-  const returnTarget = useRef(opener?.current);
+  const returnTarget = useRef(opener?.current.trigger);
   const titleRef = useRef(null);
   const titleId = useId();
   const close = () => { if (!busy) onClose(); };
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (opener) opener.current.sheet = titleRef;
     const target = returnTarget.current;
     return () => {
-      if (target && Platform.OS !== "web") restoreAccessibilityFocus(target);
+      if (target && Platform.OS !== "web") {
+        restoreAccessibilityFocus(target, () => opener.current.sheet === titleRef);
+      }
     };
-  }, []);
+  }, [opener]);
   return <Modal visible transparent onRequestClose={close} statusBarTranslucent navigationBarTranslucent
     {...(Platform.OS === "web" ? { "aria-labelledby": titleId } : {})}
     onShow={() => {
@@ -160,7 +234,7 @@ export function Sheet({ title, subtitle, onClose, busy, children }) {
     }}>
     <SafeAreaView style={styles.overlay}>
       <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <Animated.View entering={enter} style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={close}>
+        <Animated.View style={[styles.sheet, entrance]} accessibilityViewIsModal onAccessibilityEscape={close}>
           <ScrollView style={styles.sheetScroll} keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled">
             <View style={styles.sheetHeader}>
@@ -182,7 +256,7 @@ export function Sheet({ title, subtitle, onClose, busy, children }) {
 export function IconButton({ icon: Icon, label, onPress, disabled, tone }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled}
     accessibilityState={{ disabled: !!disabled }}
-    style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.65 }]}>
+    style={({ pressed }) => [styles.iconButton, pressed && !disabled && styles.pressed]}>
     <View style={[styles.iconSurface, tone === "dark" && styles.iconDark]}>
       <Icon size={21} color={tone === "dark" ? colors.surface : colors.brand} />
     </View>
@@ -191,30 +265,37 @@ export function IconButton({ icon: Icon, label, onPress, disabled, tone }) {
 
 export function Toast({ item, dismiss, bottom = 0 }) {
   const insets = useSafeAreaInsets();
+  const reduced = useContext(MotionPreference);
   if (!item) return null;
   const [Icon, tint] = {
     success: [IconCheck, colors.success], error: [IconAlertCircle, colors.danger],
     info: [IconInfoCircle, colors.info], warning: [IconAlertTriangle, colors.accentText],
   }[item.kind];
-  return <Animated.View key={item.id} entering={enter} exiting={exit}
+  return <Animated.View entering={reduced ? undefined : toastEnter} exiting={reduced ? undefined : toastExit}
     style={[styles.toast, { bottom: bottom + insets.bottom + 14, borderLeftColor: tint }]}>
     <Icon size={23} color={tint} />
     <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.body, { flex: 1, fontWeight: weight.bold }]}>{item.message}</Text>
-    <IconButton icon={IconX} label="Cerrar aviso" onPress={dismiss} />
+    <IconButton icon={IconX} label="Cerrar aviso" onPress={() => dismiss(item.id)} />
   </Animated.View>;
 }
 
 export function Empty({ icon: Icon, title, description, action }) {
   return <View style={styles.empty}>
     <View style={styles.emptyIcon}><Icon size={27} color={colors.brand} strokeWidth={1.6} /></View>
-    <Text style={[styles.section, { textAlign: "center" }]}>{title}</Text>
-    <Text style={[styles.body, { textAlign: "center" }]}>{description}</Text>
+    <Text accessibilityRole="header" style={[styles.section, styles.emptyCopy]}>{title}</Text>
+    <Text style={[styles.body, styles.emptyCopy]}>{description}</Text>
     {action}
   </View>;
 }
 
 export const styles = StyleSheet.create({
-  button: { minHeight: size.buttonHeight, minWidth: size.touch, maxWidth: "100%", flexShrink: 1, paddingVertical: 11, paddingHorizontal: space[15], borderRadius: radius.button, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[8] },
+  scrollViewport: { flex: 1, minHeight: 0 },
+  buttonTarget: { minHeight: size.buttonHeight, minWidth: size.touch, maxWidth: "100%", flexShrink: 1 },
+  button: { paddingVertical: space[10], paddingHorizontal: space[15], borderRadius: radius.button, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[8] },
+  buttonSurface: { minHeight: size.buttonHeight, minWidth: 0 },
+  pressed: { opacity: motion.opacity.pressed },
+  selectionFeedback: { position: "absolute", top: 2, right: 2, bottom: 2, left: 2,
+    borderWidth: border.thin, borderColor: colors.onBrandMuted, borderRadius: radius.control - 2 },
   buttonText: { fontSize: fontSize.body, fontWeight: weight.heavy, flexShrink: 1, textAlign: "center" },
   flexText: { flexShrink: 1, minWidth: 0 },
   field: { gap: space[6] },
@@ -227,9 +308,9 @@ export const styles = StyleSheet.create({
   section: { ...type.section, color: colors.text },
   hexes: { position: "absolute", top: -19, right: -16 },
   overlay: { flex: 1, backgroundColor: colors.scrim },
-  keyboard: { flex: 1, justifyContent: "center", padding: space[16] },
-  sheet: { width: "100%", maxWidth: 540, maxHeight: "94%", alignSelf: "center", backgroundColor: colors.canvas, borderRadius: radius.dialog, overflow: "hidden" },
-  sheetScroll: { flexGrow: 0, flexShrink: 1 },
+  keyboard: { flex: 1, minHeight: 0, justifyContent: "center", padding: space[16] },
+  sheet: { width: "100%", maxWidth: 540, maxHeight: "94%", flexShrink: 1, minHeight: 0, alignSelf: "center", backgroundColor: colors.canvas, borderRadius: radius.dialog, overflow: "hidden" },
+  sheetScroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   sheetHeader: { padding: space[20], borderBottomWidth: border.thin, borderBottomColor: colors.divider, flexDirection: "row", gap: space[8], alignItems: "flex-start" },
   sheetTitle: { ...type.dialogTitle, color: colors.brand },
   sheetContent: { padding: space[20], gap: space[15] },
@@ -238,5 +319,6 @@ export const styles = StyleSheet.create({
   iconDark: { width: 32, height: 32, borderRadius: 8, backgroundColor: colors.brand },
   toast: { position: "absolute", alignSelf: "center", zIndex: 10, width: "92%", maxWidth: 480, borderLeftWidth: 5, borderRadius: 14, backgroundColor: colors.surface, padding: space[9], gap: space[8], flexDirection: "row", alignItems: "center", ...elevation.floating },
   empty: { alignItems: "center", gap: space[9], ...cardSurface, padding: space[24] },
+  emptyCopy: { maxWidth: "100%", textAlign: "center" },
   emptyIcon: { width: 53, height: 53, borderRadius: 18, backgroundColor: colors.brandSubtle, alignItems: "center", justifyContent: "center" },
 });
